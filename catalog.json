@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Single data source for the aquarium editor catalog. Adding an item = adding one entry here (+ its model files + a thumbnail PNG). See HOW-TO-ADD-ITEMS.md. Groups: fish / coral / decor. place: swims | on-rock | on-sand | any.",
+  "note": "Single data source for the aquarium editor catalog. Adding an item = adding one entry here (+ its model files + a thumbnail PNG). See HOW-TO-ADD-ITEMS.md. Groups: fish / coral / decor. place: swims | on-rock | on-sand | any. Fish size.len = rendered body length (nose to tail tip) in metres \u2014 the page scales each fish model to it; typical aquarium specimen sizes, not wild adult maximums.",
   "items": [
     {
       "id": "clownfish",
@@ -8,11 +8,11 @@
       "group": "fish",
       "model": { "lod0": "models/clownfish.glb", "lod1": "models/clownfish_lod1.glb" },
       "thumb": "thumbs/clownfish.png",
-      "size": { "len": 0.0796, "h": 0.0340 },
+      "size": { "len": 0.075, "h": 0.032 },
       "place": "swims",
-      "lodD": 0.32,
+      "lodD": 0.3,
       "count": 2,
-      "behaviour": { "type": "hover", "speed": 0.055, "zone": { "c": [-0.30, 0, 0.005], "r": 0.085 }, "y0": 1.00, "y1": 1.25, "dip": true }
+      "behaviour": { "type": "hover", "speed": 0.055, "zone": { "c": [-0.3, 0, 0.005], "r": 0.06 }, "y0": 1.18, "y1": 1.32, "zone2": { "c": [0.42, 0, 0.17], "r": 0.06 }, "y20": 1.04, "y21": 1.24, "dip": true, "dipOff": [0.02, 0, 0.025], "dipRange": 0.35 }
     },
     {
       "id": "bluetang",
@@ -20,11 +20,11 @@
       "group": "fish",
       "model": { "lod0": "models/bluetang.glb", "lod1": "models/bluetang_lod1.glb" },
       "thumb": "thumbs/bluetang.png",
-      "size": { "len": 0.2470, "h": 0.1170 },
+      "size": { "len": 0.135, "h": 0.064 },
       "place": "swims",
-      "lodD": 0.36,
+      "lodD": 0.2,
       "count": 1,
-      "behaviour": { "type": "roam", "speed": 0.110, "y0": 1.15, "y1": 1.44 }
+      "behaviour": { "type": "roam", "speed": 0.11, "y0": 1.04, "y1": 1.42, "lap": true }
     },
     {
       "id": "yellowtang",
@@ -32,11 +32,11 @@
       "group": "fish",
       "model": { "lod0": "models/yellowtang.glb", "lod1": "models/yellowtang_lod1.glb" },
       "thumb": "thumbs/yellowtang.png",
-      "size": { "len": 0.1800, "h": 0.1050 },
+      "size": { "len": 0.118, "h": 0.0688 },
       "place": "swims",
-      "lodD": 0.34,
+      "lodD": 0.22,
       "count": 1,
-      "behaviour": { "type": "roam", "speed": 0.100, "y0": 1.15, "y1": 1.44 }
+      "behaviour": { "type": "roam", "speed": 0.1, "y0": 1.04, "y1": 1.4, "lap": true }
     },
     {
       "id": "mandarin",
@@ -44,11 +44,11 @@
       "group": "fish",
       "model": { "lod0": "models/mandarin.glb", "lod1": "models/mandarin_lod1.glb" },
       "thumb": "thumbs/mandarin.png",
-      "size": { "len": 0.0600, "h": 0.0144 },
+      "size": { "len": 0.06, "h": 0.0144 },
       "place": "swims",
       "lodD": 0.26,
       "count": 1,
-      "behaviour": { "type": "floor", "speed": 0.045, "spots": [[-0.45, -0.02], [0.45, -0.03], [0.0, 0.10]], "y0": "floor", "y1": 1.15, "dart": true }
+      "behaviour": { "type": "floor", "speed": 0.045, "spots": [[-0.55, 0.13], [-0.1, 0.18], [0.0, -0.15], [0.12, -0.05], [0.3, 0.16], [0.55, 0.12]], "r": 0.05, "y0": "floor", "y1": 1.15, "dart": true }
     },
     {
       "id": "royalgramma",
@@ -56,11 +56,11 @@
       "group": "fish",
       "model": { "lod0": "models/royalgramma.glb", "lod1": "models/royalgramma_lod1.glb" },
       "thumb": "thumbs/royalgramma.png",
-      "size": { "len": 0.0700, "h": 0.0171 },
+      "size": { "len": 0.065, "h": 0.0159 },
       "place": "swims",
-      "lodD": 0.28,
+      "lodD": 0.26,
       "count": 2,
-      "behaviour": { "type": "hover", "speed": 0.030, "spots": [[-0.30, 0.02], [0.34, 0.02]], "r": 0.045, "y0": 1.00, "y1": 1.15 }
+      "behaviour": { "type": "hover", "speed": 0.045, "spots": [[-0.48, 0.16], [0.44, 0.17]], "r": 0.045, "y0": 1.02, "y1": 1.18 }
     },
     {
       "id": "firefish",
@@ -68,11 +68,11 @@
       "group": "fish",
       "model": { "lod0": "models/firefish.glb", "lod1": "models/firefish_lod1.glb" },
       "thumb": "thumbs/firefish.png",
-      "size": { "len": 0.0720, "h": 0.0305 },
+      "size": { "len": 0.065, "h": 0.0275 },
       "place": "swims",
-      "lodD": 0.28,
+      "lodD": 0.25,
       "count": 2,
-      "behaviour": { "type": "hover", "speed": 0.035, "spots": [[-0.30, 0.02], [0.34, 0.02], [0.42, -0.10]], "r": 0.050, "y0": 1.00, "y1": 1.25 }
+      "behaviour": { "type": "hover", "speed": 0.05, "spots": [[-0.52, 0.14], [0.38, 0.18], [0.06, -0.14]], "r": 0.05, "y0": 1.02, "y1": 1.25 }
     },
     {
       "id": "copperband",
@@ -80,11 +80,11 @@
       "group": "fish",
       "model": { "lod0": "models/copperband.glb", "lod1": "models/copperband_lod1.glb" },
       "thumb": "thumbs/copperband.png",
-      "size": { "len": 0.2000, "h": 0.1216 },
+      "size": { "len": 0.118, "h": 0.0717 },
       "place": "swims",
-      "lodD": 0.32,
+      "lodD": 0.19,
       "count": 1,
-      "behaviour": { "type": "peck", "speed": 0.050, "peck": true }
+      "behaviour": { "type": "peck", "speed": 0.065, "peck": true }
     },
     {
       "id": "sixline",
@@ -92,11 +92,11 @@
       "group": "fish",
       "model": { "lod0": "models/sixline.glb", "lod1": "models/sixline_lod1.glb" },
       "thumb": "thumbs/sixline.png",
-      "size": { "len": 0.0700, "h": 0.0361 },
+      "size": { "len": 0.065, "h": 0.0335 },
       "place": "swims",
-      "lodD": 0.28,
+      "lodD": 0.26,
       "count": 1,
-      "behaviour": { "type": "roam", "speed": 0.085, "y0": 1.10, "y1": 1.42, "dart": true }
+      "behaviour": { "type": "roam", "speed": 0.085, "y0": 1.02, "y1": 1.38, "dart": true }
     },
     {
       "id": "anemone",
@@ -107,7 +107,7 @@
       "size": { "len": 0.2086, "h": 0.0886 },
       "place": "on-rock",
       "lodD": 0.55,
-      "seat": { "pos": [-0.30, 1.104, 0.005], "yaw": 2.2, "sink": 0.004 },
+      "seat": { "pos": [-0.3, 1.104, 0.005], "yaw": 2.2, "sink": 0.004 },
       "tints": [[1, 1, 1]]
     },
     {
@@ -118,7 +118,7 @@
       "thumb": "thumbs/staghorn.png",
       "size": { "len": 0.3157, "h": 0.2745 },
       "place": "on-rock",
-      "lodD": 0.60,
+      "lodD": 0.6,
       "seat": { "pos": [-0.42, 1.148, -0.09], "yaw": 0.785 },
       "tints": [[1, 1, 1]]
     },
@@ -130,9 +130,9 @@
       "thumb": "thumbs/torch.png",
       "size": { "len": 0.1203, "h": 0.0834 },
       "place": "on-rock",
-      "lodD": 0.50,
+      "lodD": 0.5,
       "seat": { "pos": [-0.58, 1.063, -0.03], "yaw": 0.9 },
-      "tints": [[1, 1, 1], [1.05, 0.92, 0.80], [0.88, 1.02, 0.94]]
+      "tints": [[1, 1, 1], [1.05, 0.92, 0.8], [0.88, 1.02, 0.94]]
     },
     {
       "id": "toadstool",
@@ -140,9 +140,9 @@
       "group": "coral",
       "model": { "lod0": "models/item-toadstool-r1.glb", "lod1": "models/item-toadstool-r1_lod1.glb" },
       "thumb": "thumbs/toadstool.png",
-      "size": { "len": 0.1500, "h": 0.1248 },
+      "size": { "len": 0.15, "h": 0.1248 },
       "place": "on-rock",
-      "lodD": 0.50,
+      "lodD": 0.5,
       "seat": { "pos": [0.24, 1.087, -0.15], "yaw": 0.4 },
       "tints": [[1, 1, 1], [1.06, 0.94, 0.82]]
     },
@@ -156,7 +156,7 @@
       "place": "on-rock",
       "lodD": 0.55,
       "seat": { "pos": [-0.24, 1.089, -0.15], "yaw": 2.0 },
-      "tints": [[1, 1, 1], [1.10, 0.88, 0.72], [0.98, 0.84, 0.96], [1.14, 1.04, 0.78]]
+      "tints": [[1, 1, 1], [1.1, 0.88, 0.72], [0.98, 0.84, 0.96], [1.14, 1.04, 0.78]]
     },
     {
       "id": "zoanthid",
@@ -166,7 +166,7 @@
       "thumb": "thumbs/zoanthid.png",
       "size": { "len": 0.0826, "h": 0.0471 },
       "place": "on-rock",
-      "lodD": 0.40,
+      "lodD": 0.4,
       "seat": { "pos": [-0.52, 0.997, 0.019], "yaw": 0.5, "tiltX": 1.0 },
       "tints": [[1, 1, 1], [1.25, 0.82, 0.52], [1.18, 0.72, 0.82], [0.72, 1.08, 1.02], [1.08, 1.14, 0.58]]
     },
@@ -178,9 +178,9 @@
       "thumb": "thumbs/gsp.png",
       "size": { "len": 0.1066, "h": 0.0477 },
       "place": "on-rock",
-      "lodD": 0.40,
+      "lodD": 0.4,
       "seat": { "pos": [0.35, 1.057, 0.007], "yaw": -0.5, "tiltX": 1.0 },
-      "tints": [[1, 1, 1], [0.84, 1.10, 0.86], [1.06, 1.16, 0.78], [0.78, 1.00, 0.96]]
+      "tints": [[1, 1, 1], [0.84, 1.1, 0.86], [1.06, 1.16, 0.78], [0.78, 1.0, 0.96]]
     },
     {
       "id": "brain",
@@ -188,7 +188,7 @@
       "group": "coral",
       "model": { "lod0": "models/brain.glb", "lod1": "models/brain_lod1.glb" },
       "thumb": "thumbs/brain.png",
-      "size": { "len": 0.1200, "h": 0.0582 },
+      "size": { "len": 0.12, "h": 0.0582 },
       "place": "on-sand",
       "lodD": 0.45,
       "seat": { "pos": [0.05, null, 0.16], "yaw": 0.9 },
@@ -200,7 +200,7 @@
       "group": "decor",
       "model": { "lod0": "models/tank.glb", "node": "tank_rocks" },
       "thumb": "thumbs/rock.png",
-      "size": { "len": 0.52, "h": 0.30 },
+      "size": { "len": 0.52, "h": 0.3 },
       "place": "any",
       "defaultScale": 0.5,
       "tints": [[1, 1, 1]]
