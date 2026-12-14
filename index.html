@@ -1,0 +1,2503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reef Aquarium</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0e13; }
+  #c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; font: 13px/1.45 system-ui, sans-serif; color: #cfd8e3; }
+  #title { position: absolute; top: 14px; left: 18px; font-size: 17px; letter-spacing: 0.4px;
+           text-shadow: 0 1px 6px #000; opacity: 0.92; }
+  /* aq-polish fix 2: the hint bar and the selection toolbar stack in one bottom dock, so no
+     panel ever covers another (the Delete button used to sit under the hint bar). */
+  #dock { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+          display: flex; flex-direction: column; align-items: center; gap: 8px;
+          pointer-events: none; max-width: 96vw; }
+  #dock > * { pointer-events: auto; }
+  #hint { background: rgba(10,14,20,0.72); border: 1px solid rgba(140,170,200,0.22); border-radius: 8px;
+          padding: 6px 14px; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+  #hint button { pointer-events: auto; margin-left: 10px; }
+  button { font: 12px system-ui, sans-serif; color: #dce6f2; background: rgba(38,52,70,0.85);
+           border: 1px solid rgba(150,180,210,0.35); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  button:hover { background: rgba(58,80,105,0.9); }
+  button.on { background: rgba(64,120,160,0.9); border-color: rgba(160,210,240,0.6); }
+  #panel { position: absolute; top: 14px; right: 14px; width: 224px; pointer-events: auto;
+           background: rgba(10,14,20,0.78); border: 1px solid rgba(140,170,200,0.22); border-radius: 10px; }
+  #panel header { display: flex; justify-content: space-between; align-items: center;
+                  padding: 8px 12px; cursor: pointer; user-select: none; }
+  #panel header b { font-size: 13px; letter-spacing: 0.5px; }
+  #panel .body { padding: 2px 12px 10px; }
+  #panel.closed .body { display: none; }
+  #panel h3 { margin: 8px 0 3px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+              letter-spacing: 1px; color: #8fa3b8; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 0; }
+  .row label { display: flex; align-items: center; gap: 6px; cursor: pointer; flex: 1; }
+  .row input { accent-color: #4a90c2; }
+  .cnt { color: #7d8fa2; font-size: 11px; }
+  .row button { padding: 1px 7px; font-size: 11px; }
+  #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+          background: #0b0e13; color: #9fb2c6; font: 14px system-ui, sans-serif; z-index: 5; }
+  #err { position: fixed; bottom: 46px; left: 50%; transform: translateX(-50%); color: #ff9a8a;
+         font: 12px system-ui, sans-serif; max-width: 80vw; display: none; z-index: 6; }
+  /* ---- editor round: tabs, catalog, in-tank list, layout tools, selection toolbar ---- */
+  #tabs { display: flex; gap: 4px; padding: 8px 10px 0; }
+  #tabs button { flex: 1; padding: 5px 4px; font-size: 11px; }
+  #panel .body { max-height: 62vh; overflow-y: auto; }
+  .catGroup { margin: 8px 0 3px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+              letter-spacing: 1px; color: #8fa3b8; }
+  .catRow { display: flex; align-items: center; gap: 8px; padding: 4px 0;
+            border-bottom: 1px solid rgba(140,170,200,0.10); }
+  .catRow img { width: 34px; height: 34px; border-radius: 6px; background: rgba(20,28,38,0.9); flex: none; }
+  .catRow .nm { flex: 1; font-size: 12px; line-height: 1.2; }
+  .catRow .nm small { display: block; color: #7d8fa2; font-size: 10px; }
+  .catRow button { padding: 4px 10px; font-size: 12px; }
+  .tkRow { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+  .tkRow .nm { flex: 1; font-size: 12px; }
+  .tkRow .idx { color: #7d8fa2; font-size: 11px; width: 18px; }
+  .tkRow button { padding: 2px 8px; font-size: 12px; }
+  .tkRow button.rm { color: #ffb0a4; }
+  #fpsWarn { display: none; margin: 8px 0 2px; padding: 6px 8px; border-radius: 6px; font-size: 11px;
+             background: rgba(120,60,30,0.55); border: 1px solid rgba(255,170,110,0.45); color: #ffd9b8; }
+  .layRow { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+  .layRow label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; flex: 1; }
+  .layRow input { accent-color: #4a90c2; }
+  .layBtns { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 2px; }
+  .layBtns button { padding: 5px 9px; font-size: 12px; }
+  #selBar { display: none; background: rgba(10,14,20,0.85); border: 1px solid rgba(140,170,200,0.30);
+            border-radius: 10px; padding: 8px 12px; max-width: 94vw; }
+  #selBar .srow { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12px; }
+  #selBar .srow label { width: 52px; color: #9fb2c6; }
+  #selBar input[type=range] { flex: 1; accent-color: #4a90c2; min-width: 110px; }
+  #selBar .sval { width: 44px; text-align: right; color: #cfd8e3; font-size: 11px; }
+  #selBar button { padding: 4px 10px; }
+  #selName { font-size: 12px; color: #e8f1fa; font-weight: 600; }
+  #placeHint { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); display: none;
+               background: rgba(30,60,40,0.85); border: 1px solid rgba(140,220,170,0.4); border-radius: 8px;
+               padding: 6px 12px; font-size: 12px; color: #d7f5e2; text-shadow: 0 1px 3px #000; }
+  /* ---- phone: the panel collapses to a bottom drawer, buttons big enough for a finger ---- */
+  @media (max-width: 700px) {
+    #panel { position: fixed; top: auto; bottom: 0; right: 0; left: 0; width: auto;
+             border-radius: 14px 14px 0 0; max-height: 46vh; display: flex; flex-direction: column;
+             transition: transform 0.22s ease; }
+    /* aq-polish fix 3: collapsed the drawer is a small bar showing only its tabs */
+    #panel.closed { transform: translateY(calc(100% - 46px)); }
+    #panel.closed header { display: none; }
+    #panel.closed .body { display: block; }
+    #panel header { padding: 12px 16px; }
+    #panel header b { font-size: 14px; }
+    #panel .body { max-height: 34vh; overflow-y: auto; padding: 2px 14px 16px; }
+    #tabs button { padding: 9px 4px; font-size: 12px; }
+    button { padding: 7px 12px; font-size: 13px; }
+    .catRow { padding: 7px 0; }
+    .catRow img { width: 44px; height: 44px; }
+    .catRow .nm { font-size: 14px; }
+    .catRow button { padding: 9px 16px; font-size: 14px; min-height: 40px; }
+    .tkRow { padding: 6px 0; }
+    .tkRow .nm { font-size: 14px; }
+    .tkRow button { padding: 8px 14px; font-size: 14px; min-height: 38px; }
+    .layBtns button { padding: 10px 14px; font-size: 14px; min-height: 42px; }
+    .layRow label { font-size: 14px; }
+    #hint { display: none; }
+    #selBar { width: calc(100vw - 24px); }
+    #selBar .srow input[type=range] { min-height: 26px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three-gltf": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js",
+  "three-orbit": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/controls/OrbitControls.js",
+  "three-skel": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/SkeletonUtils.js",
+  "three-simplify": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/modifiers/SimplifyModifier.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="title">Reef Aquarium</div>
+  <aside id="panel">
+    <header id="panelHead"><b>Reef editor</b><span id="panelArrow">&#9662;</span></header>
+    <div id="tabs">
+      <button data-tab="catalog" class="on">Catalog</button>
+      <button data-tab="tank">In the tank</button>
+      <button data-tab="layout">Layout</button>
+    </div>
+    <div class="body" id="panelBody"></div>
+  </aside>
+  <div id="placeHint"></div>
+  <div id="dock">
+    <div id="selBar">
+      <div class="srow"><span id="selName"></span><span style="flex:1"></span><button id="selDone">done</button></div>
+      <div class="srow"><label for="selRot">turn</label><input type="range" id="selRot" min="0" max="360" step="1" value="0"><span class="sval" id="selRotV">0&deg;</span></div>
+      <div class="srow"><label for="selSize">size</label><input type="range" id="selSize" min="70" max="130" step="1" value="100"><span class="sval" id="selSizeV">100%</span></div>
+      <div class="srow"><span style="flex:1"></span><button id="selDel" style="color:#ffb0a4">Delete</button></div>
+    </div>
+    <div id="hint"><span id="hintText">drag orbit &middot; wheel zoom &middot; click a fish to follow</span><button id="viewAll">View all</button></div>
+  </div>
+</div>
+<input type="file" id="importFile" accept=".json,application/json" style="display:none">
+<div id="load">Loading models&hellip;</div>
+<div id="err"></div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three-gltf';
+import { OrbitControls } from 'three-orbit';
+import * as SkeletonUtils from 'three-skel';
+import { SimplifyModifier } from 'three-simplify';
+
+const PLACER = {"spheres":[{"c":[0.2861,1.122,-0.063],"r":0.062},{"c":[0.6809,1.0211,0.0308],"r":0.062},{"c":[0.5425,1.1248,-0.2043],"r":0.062},{"c":[0.4611,0.9786,-0.0597],"r":0.062},{"c":[0.1473,1.0185,-0.182],"r":0.062},{"c":[0.3534,1.0485,-0.231],"r":0.062},{"c":[0.2892,0.9815,0.0532],"r":0.062},{"c":[0.5429,1.1265,-0.0396],"r":0.062},{"c":[0.2683,0.977,-0.102],"r":0.062},{"c":[-0.34,0.9686,0.0197],"r":0.062},{"c":[-0.6709,1.0149,-0.0746],"r":0.062},{"c":[-0.1722,1.0557,-0.2232],"r":0.062},{"c":[-0.4479,1.1503,-0.1988],"r":0.062},{"c":[-0.2648,1.1507,-0.0575],"r":0.062},{"c":[-0.4971,1.1256,0.0029],"r":0.062},{"c":[-0.3543,0.9948,-0.1631],"r":0.062},{"c":[-0.511,0.9914,-0.083],"r":0.062},{"c":[-0.5851,1.1359,-0.1236],"r":0.062}],"grid":[[1.0056,1.0044,1.0052,1.0057,1.006,1.0053,1.0038,1.006,1.006,1.0048,1.0045,1.005,1.0057,1.0057,1.0033,1.006],[1.004,1.0029,1.0048,1.0016,1.0041,1.0018,1.0017,1.0034,1.004,1.0013,1.0002,1.0041,1.0016,1,1.0019,1.0021],[1.0021,1.0025,1.0031,1.0005,1.0019,1.0012,1.0004,1.0014,1.0027,1.0011,0.9993,1.0014,1.0012,0.997,1.0021,1.0031],[0.9992,1.0008,1.0024,0.9999,0.9988,1.0008,1.0004,0.9989,1,0.9999,0.9991,0.9988,0.999,0.9971,1.0024,1.0013],[0.998,0.9991,0.9993,0.9991,0.995,1.0009,0.9968,0.9967,0.9972,0.9979,0.9988,0.9975,0.9977,0.9959,1.0007,1.0007],[0.9938,0.995,0.9969,0.9968,0.9939,0.9969,0.9971,0.9972,0.9977,0.9966,0.998,0.9974,0.9964,0.9947,0.9966,0.9967],[0.9931,0.9939,0.9943,0.994,0.992,0.9939,0.9949,0.9958,0.9966,0.9946,0.9952,0.9963,0.9948,0.9945,0.9957,0.9953],[0.9911,0.9934,0.9928,0.9925,0.9914,0.9905,0.9925,0.9931,0.9941,0.9924,0.991,0.992,0.9927,0.9944,0.9941,0.9933],[0.9926,0.9922,0.9909,0.9916,0.9892,0.99,0.9916,0.9892,0.9933,0.9901,0.9896,0.9897,0.9904,0.9921,0.9903,0.9917],[0.9889,0.9893,0.9903,0.9908,0.9892,0.99,0.9896,0.9885,0.9901,0.9905,0.9894,0.9897,0.9885,0.9896,0.9882,0.9894],[0.9861,0.9873,0.9886,0.9888,0.9878,0.9872,0.9882,0.9853,0.989,0.989,0.9867,0.9881,0.9879,0.9863,0.9867,0.9868],[0.9851,0.9852,0.9863,0.9875,0.9859,0.9867,0.9856,0.9851,0.9874,0.9871,0.9852,0.987,0.9859,0.9868,0.9873,0.9841],[0.9859,0.983,0.985,0.9839,0.9856,0.9858,0.9854,0.9847,0.9875,0.9857,0.9835,0.9853,0.984,0.986,0.9855,0.9832],[0.9837,0.9805,0.9844,0.9814,0.9841,0.9846,0.9847,0.9844,0.9877,0.9871,0.9836,0.9835,0.9841,0.9864,0.9829,0.9835],[0.9799,0.9801,0.9796,0.9799,0.9817,0.9816,0.9852,0.9835,0.9848,0.9849,0.9809,0.9802,0.9839,0.9841,0.9818,0.98],[0.9797,0.9806,0.9792,0.9805,0.9807,0.9793,0.9797,0.9811,0.9805,0.982,0.9796,0.9793,0.9815,0.9817,0.9822,0.9815]],"peck":[[0.6073,1.0517,0.023],[-0.339,1.0498,-0.0058],[-0.3584,0.9916,0.0681],[-0.6715,1.0119,-0.0412],[-0.2353,1.0923,-0.2269],[-0.5399,1.096,-0.1947],[-0.134,1.0683,-0.1835],[-0.3151,1.0558,-0.2083],[-0.482,1.0744,-0.2176],[-0.2843,1.097,-0.0028],[-0.371,1.0536,-0.2083],[-0.5782,1.0497,-0.1365],[-0.2073,1.099,-0.1302],[-0.2826,1.0928,-0.1871],[-0.6,1.051,-0.0912],[-0.5255,0.9943,-0.0815],[-0.375,1.0239,-0.1865],[-0.3935,0.9875,0.0535],[-0.3334,1.0469,0.0067],[0.2972,1.0259,-0.0261],[0.3261,1.0259,-0.0828],[0.2484,1.0128,-0.019],[0.5694,1.0002,0.0689],[0.2269,1.0058,0.0042],[0.2325,0.9962,0.0295],[0.4025,1.0558,0.0117],[0.6491,1.0239,0.0548],[0.42,1.0679,-0.2485],[0.2734,1.0669,-0.2223],[0.5894,1.0712,-0.1821],[0.3411,1.0644,-0.2208],[0.5324,1.0935,-0.0131],[0.4503,1.0701,-0.244],[0.3143,1.0425,-0.2098],[0.458,1.0794,0.0186],[0.6079,1.0642,-0.1157],[0.3442,1.0212,-0.1914],[0.3126,1.0469,-0.2041],[0.5509,1.025,-0.0346],[0.3728,1.0185,-0.0108],[0.3009,1.0912,-0.1942],[0.5396,1.0518,-0.1994]]};
+
+const WATER_Y = 1.495, RIM_Y = 1.520, INNER_X = 0.748, INNER_Z = 0.293;
+const FOG_COL = new THREE.Color(0.10, 0.345, 0.408);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+let rng = mulberry32(20261213);
+
+const G = 16, CELX = 1.496 / G, CELZ = 0.586 / G;
+function sandH(x, z) {
+  const fx = clamp((x + 0.748) / CELX - 0.5, 0, G - 1);
+  const fz = clamp((z + 0.293) / CELZ - 0.5, 0, G - 1);
+  const x0 = Math.floor(fx), z0 = Math.floor(fz);
+  const x1 = Math.min(G - 1, x0 + 1), z1 = Math.min(G - 1, z0 + 1);
+  const tx = fx - x0, tz = fz - z0;
+  const g = PLACER.grid;
+  return (g[z0][x0] * (1 - tx) + g[z0][x1] * tx) * (1 - tz)
+       + (g[z1][x0] * (1 - tx) + g[z1][x1] * tx) * tz;
+}
+
+// editor round: catalog.json (next to this page) is the single data source for every item.
+// SPECIES / CORALS / DECOR / BEHAV / COLONY_TINTS are derived from it at load time, so a new
+// item = one catalog.json entry + its model files + a thumbnail, no code change
+// (out/aquarium/HOW-TO-ADD-ITEMS.md).
+let CATALOG = null;
+const CAT_BY_ID = {};
+const SPECIES = [];
+const CORALS = [];
+const DECOR = [];
+const BEHAV = {};
+const COLONY_TINTS = {};
+
+async function loadCatalog() {
+  const r = await fetch('catalog.json');
+  if (!r.ok) throw new Error('catalog.json HTTP ' + r.status);
+  CATALOG = await r.json();
+  for (const e of CATALOG.items) {
+    CAT_BY_ID[e.id] = e;
+    if (e.group === 'fish') {
+      SPECIES.push({ id: e.id, label: e.name, len: e.size.len, h: e.size.h, count: e.count || 0,
+        lodD: e.lodD || 0.3, lod0: e.model.lod0, lod1: e.model.lod1 });
+      BEHAV[e.id] = e.behaviour || { speed: 0.06, y0: 1.1, y1: 1.4 };
+    } else if (e.group === 'coral') {
+      CORALS.push({ id: e.id, label: e.name, file: e.model.lod0, lod1: e.model.lod1, len: e.size.len,
+        h: e.size.h, pos: e.seat ? e.seat.pos : [0, null, 0], sink: e.seat ? (e.seat.sink || 0) : 0,
+        yaw: e.seat ? (e.seat.yaw || 0) : 0, tiltX: e.seat ? (e.seat.tiltX || 0) : 0, lodD: e.lodD || 0.45 });
+    } else {
+      DECOR.push(e);
+    }
+    COLONY_TINTS[e.id] = (e.tints && e.tints.length) ? e.tints : [[1, 1, 1]];
+  }
+}
+
+// aq-fill: colony rules for the extra colonies placed on the rockwork. want = new colonies of
+// that species; cluster = chance the next one hugs an already-placed same-species seat (patch
+// growth); minSame = min spacing between same-species colonies (hammers keep their distance,
+// as in real tanks); hab = habitat filter over the ray-cast seat candidates (p = surface point,
+// n = rock normal, kind = top/face, island = A/B by x).
+// scl = the size window sampled for that species (task window is 70-130 %; the ledge-standing
+// species get the tighter end of it so a big copy never overhangs the boulder it sits on)
+const COLONY_RULES = {
+  // order matters: the ledge species seat first (they compete for the same flat tops), then the
+  // patch species. zoanthids favour the sunlit front faces and the ledge edges (the task's
+  // "rock faces and the edges of ledges"); the back faces stay for the other species
+  // no = keep-out spheres for this species: the ledge species stay off the island B front-right
+  // corner so that face is left to the zoanthid + GSP patch (the new rock close-up)
+  // aq-polish fix 6: the left island (A) was bare next to the right one, so three species carry
+  // a quota — n of their colonies must land on island A's ledges/faces first. visFront = the
+  // seat must be visible from the start (front) view: a rock ray from the start camera to the
+  // colony must reach it, so a ledge colony is never hidden behind the island's front edge.
+  hammer:    { want:5,  cluster:0.0,  minSame:0.120, scl:[0.7,1.0], no:[[0.58,1.05,0.02,0.14]], quota:{ isle:'A', n:3 }, visFront:true, hab:(c)=> c.kind==='top' && c.n.y>0.72 && c.p.y>=1.04 && c.p.y<=1.18 },
+  torch:     { want:2,  cluster:0.0,  minSame:0.110, scl:[0.7,1.1], no:[[0.58,1.05,0.02,0.14]], hab:(c)=> c.island==='B' && c.kind==='top' && c.n.y>0.6 && c.p.y>=1.04 && c.p.y<=1.26 },
+  toadstool: { want:1,  cluster:0.0,  minSame:0.120, scl:[0.7,1.1], no:[[0.58,1.05,0.02,0.14]], hab:(c)=> c.island==='B' && c.kind==='top' && c.n.y>0.6 && c.p.y>=1.04 && c.p.y<=1.26 },
+  gsp:       { want:7,  cluster:0.75, minSame:0.050, scl:[0.7,1.3], quota:{ isle:'A', n:2 }, seed:(c)=> c.p.z>0 && c.p.y<=1.03, hab:(c)=> (c.p.y<=1.03 && c.p.y>=0.95) || (c.kind!=='top' && Math.abs(c.n.y)<=0.85 && c.p.y>=0.99 && c.p.y<=1.09 && c.n.z<=0.2) || (c.kind==='top' && c.p.y>=1.02 && c.p.y<=1.10) },
+  // aq-polish fix 6: quota n of the colonies must land on island A (the bare side) first;
+  // want drops 13 -> 12 so the default tank keeps its 46 items with the quota in place
+  zoanthid:  { want:12, cluster:0.72, minSame:0.034, scl:[0.7,1.3], quota:{ isle:'A', n:4 }, seed:(c)=> c.kind!=='top' && c.n.z>0.2 && c.p.y>=1.02, hab:(c)=> (c.kind!=='top' && c.n.z>0.2 && Math.abs(c.n.y)<=0.8 && c.p.y>=0.965 && c.p.y<=1.12) || (c.kind==='top' && c.p.y>=1.04 && c.p.y<=1.18) },
+};
+// aq-polish fix 6: the start view camera (the front view the owner judges the islands from)
+const FRONT_CAM = new THREE.Vector3(0, 1.24, 1.324);
+const _visCache = new Map();
+function frontVisible(c) {
+  const key = c.p.x + ',' + c.p.y + ',' + c.p.z;
+  if (_visCache.has(key)) return _visCache.get(key);
+  let ok = true;
+  if (rockMesh) {
+    const target = c.p.clone().addScaledVector(c.n, 0.04);
+    const dir = target.clone().sub(FRONT_CAM);
+    const dist = dir.length();
+    const rc = new THREE.Raycaster(FRONT_CAM.clone(), dir.normalize(), 0.01, dist - 0.03);
+    ok = rc.intersectObject(rockMesh, false).length === 0;
+  }
+  _visCache.set(key, ok);
+  return ok;
+}
+// editor round: COLONY_TINTS (the per-species colour morph pools) come from catalog.json now.
+let prng = mulberry32(90261214);
+const colonySpheres = [];
+const colonyGroups = {};
+// editor round: coral/decor collision spheres are created per placed item (addPlaced), not from
+// a static CORALS table, so moving/scaling/removing a coral updates the fish colliders with it.
+let anemoneSphere = null;
+
+const rockSpheres = PLACER.spheres.filter(s => s.r >= 0.01).map(s => ({ c: new THREE.Vector3(...s.c), r: s.r, kind:'rock' }));
+const peckPts = PLACER.peck.map(p => {
+  const v = new THREE.Vector3(...p);
+  let best = null, bd = 1e9;
+  for (const s of rockSpheres) { const d = v.distanceTo(s.c); if (d < bd) { bd = d; best = s; } }
+  const n = best ? v.clone().sub(best.c).normalize() : new THREE.Vector3(0, 1, 0);
+  return { p: v, n, target: v.clone().addScaledVector(n, 0.026) };
+});
+
+// aq-fill: seat candidates — ray-cast the real rock mesh once at load. Every hit carries the
+// surface point and the rock normal, so colonies sit flush (base sunk a few mm along -n, up
+// aligned to n) and follow the rock they grow on.
+function genCandidates(rockMesh) {
+  const rc = new THREE.Raycaster();
+  const out = [];
+  const islands = [[-0.64, -0.20], [0.18, 0.66]];
+  const DIRS = { top: [0, -1, 0], front: [0, 0, -1], back: [0, 0, 1], sideL: [1, 0, 0], sideR: [-1, 0, 0] };
+  const _o = new THREE.Vector3(), _d = new THREE.Vector3();
+  const push = (ox, oy, oz, d) => {
+    _o.set(ox, oy, oz); _d.set(...DIRS[d]);
+    rc.set(_o, _d);
+    const hit = rc.intersectObject(rockMesh, false)[0];
+    if (!hit || !hit.face) return;
+    const n = hit.face.normal.clone().applyNormalMatrix(rockMesh.normalMatrix).normalize();
+    const p = hit.point;
+    // keep clear of the glass and of the water column above the ledges
+    if (p.z < -0.26 || p.z > 0.21 || p.y < 0.94 || p.y > 1.30) return;
+    out.push({ p: p.clone(), n, kind: d === 'top' ? 'top' : 'face', island: p.x < 0 ? 'A' : 'B' });
+  };
+  for (const [x0, x1] of islands)
+    for (let x = x0; x <= x1 + 1e-9; x += 0.045)
+      for (let z = -0.24; z <= 0.24 + 1e-9; z += 0.06) push(x, 1.55, z, 'top');
+  for (const [x0, x1] of islands)
+    for (let x = x0; x <= x1 + 1e-9; x += 0.07)
+      for (let y = 0.97; y <= 1.14 + 1e-9; y += 0.045) { push(x, y, 0.45, 'front'); push(x, y, -0.45, 'back'); }
+  for (let y = 0.99; y <= 1.12 + 1e-9; y += 0.045)
+    for (let z = -0.16; z <= 0.16 + 1e-9; z += 0.08) { push(-0.70, y, z, 'sideL'); push(0.70, y, z, 'sideR'); }
+  return out;
+}
+
+// seats kept clear: the anemone nest, the four original seated corals, and the fish hover /
+// floor spots, so no colony blocks a behaviour zone or the clownfish nest.
+const COLONY_EXCL = [
+  { c: [-0.30, 1.104, 0.005], r: 0.12 },
+  { c: [-0.42, 1.148, -0.09], r: 0.10 },
+  { c: [-0.58, 1.063, -0.03], r: 0.10 },
+  { c: [0.24, 1.087, -0.15], r: 0.10 },
+  { c: [-0.24, 1.089, -0.15], r: 0.10 },
+];
+const COLONY_SPOT_EXCL = [
+  [-0.30, 0.02, 0.08], [0.34, 0.02, 0.08], [0.42, -0.10, 0.08],
+  [-0.45, -0.02, 0.06], [0.45, -0.03, 0.06], [0.00, 0.10, 0.06],
+];
+function colonyAccept(sp, c, placed, minMul) {
+  for (const e of (COLONY_RULES[sp].no || [])) {
+    const dx = c.p.x - e[0], dy = c.p.y - e[1], dz = c.p.z - e[2];
+    if (dx * dx + dy * dy + dz * dz < e[3] * e[3]) return false;
+  }
+  for (const e of COLONY_EXCL) {
+    const dx = c.p.x - e.c[0], dy = c.p.y - e.c[1], dz = c.p.z - e.c[2];
+    if (dx * dx + dy * dy + dz * dz < e.r * e.r) return false;
+  }
+  for (const [sx, sz, sr] of COLONY_SPOT_EXCL) {
+    const dx = c.p.x - sx, dz = c.p.z - sz;
+    if (dx * dx + dz * dz < sr * sr) return false;
+  }
+  // a seat below the sand heightfield would bury the colony (front rays pass under the sand
+  // surface and hit rock faces that are underground) — keep every seat clear of the bed
+  if (c.p.y < sandH(c.p.x, c.p.z) + 0.008) return false;
+  const rule = COLONY_RULES[sp];
+  for (const o of placed) {
+    const d = c.p.distanceTo(o.p);
+    if (o.sp === sp ? d < rule.minSame * minMul : d < 0.06) return false;
+  }
+  return true;
+}
+// one colony record from a picked seat (the prng draws stay in the original order so the
+// seeded default tank stays reproducible)
+function makeColony(sp, pick) {
+  const rule = COLONY_RULES[sp];
+  return {
+    sp, p: pick.p, n: pick.n,
+    scale: rule.scl[0] + prng() * (rule.scl[1] - rule.scl[0]),
+    yaw: prng() * 6.283,
+    sink: 0.003 + prng() * 0.004,
+    tint: Math.floor(prng() * COLONY_TINTS[sp].length),
+    phase: prng() * 6.283,
+    seed: Math.floor(prng() * 2147483647),
+  };
+}
+function placeColonies(cands) {
+  const placed = [];
+  const used = new Set();
+  for (const sp of Object.keys(COLONY_RULES)) {
+    const rule = COLONY_RULES[sp];
+    const pool = cands.filter(c => rule.hab(c));
+    const mine = [];
+    let want = rule.want;
+    const trace = (window.__aq._trace = window.__aq._trace || {})[sp] =
+      { pool: pool.length, picks: [], nullIters: 0 };
+    // aq-polish fix 6: the island-A quota first, from seats the front view can actually see
+    if (rule.quota) {
+      let qa = pool.filter(c => c.island === rule.quota.isle);
+      if (rule.visFront) qa = qa.filter(c => frontVisible(c));
+      let got = 0, g = 0;
+      while (got < rule.quota.n && g++ < 600) {
+        let pick = null;
+        for (let i = 0; i < 24 && !pick; i++) {
+          const c = qa[Math.floor(prng() * qa.length)];
+          if (c && !used.has(c) && colonyAccept(sp, c, placed, 1)) pick = c;
+        }
+        if (!pick) break;
+        used.add(pick);
+        const o = makeColony(sp, pick);
+        placed.push(o); mine.push(o); got++; want--;
+        trace.picks.push(pick.p.toArray().map(v => +v.toFixed(3)));
+      }
+      trace.quotaGot = got;
+    }
+    // two passes: first at full spacing, then at 75 % of the same-species spacing so a tight
+    // ledge pool still reaches the wanted count (each pass gets its own guard)
+    for (const minMul of [1, 0.75]) {
+      let guard = 0;
+      while (want > 0 && guard++ < 4000) {
+        let pick = null;
+        if (mine.length && prng() < rule.cluster) {
+          const base = mine[Math.floor(prng() * mine.length)];
+          for (let i = 0; i < 10 && !pick; i++) {
+            const near = pool.filter(c => !used.has(c) && c.p.distanceTo(base.p) < 0.10);
+            if (!near.length) break;
+            const c = near[Math.floor(prng() * near.length)];
+            if (colonyAccept(sp, c, placed, minMul)) pick = c;
+          }
+        }
+        if (!pick && !mine.length && rule.seed) {
+          const seeds = pool.filter(c => rule.seed(c) && !used.has(c));
+          if (trace.seed === undefined) trace.seed = seeds.length;
+          for (let i = 0; i < 60 && !pick && seeds.length; i++) {
+            const c = seeds[Math.floor(prng() * seeds.length)];
+            if (colonyAccept(sp, c, placed, minMul)) pick = c;
+          }
+        }
+        if (!pick) {
+          for (let i = 0; i < 14 && !pick; i++) {
+            const c = pool[Math.floor(prng() * pool.length)];
+            if (c && !used.has(c) && colonyAccept(sp, c, placed, minMul)) pick = c;
+          }
+        }
+        if (!pick) { trace.nullIters++; continue; }
+        used.add(pick);
+        trace.picks.push(pick.p.toArray().map(v => +v.toFixed(3)));
+        const o = makeColony(sp, pick);
+        placed.push(o);
+        mine.push(o);
+        want--;
+      }
+      if (want <= 0) break;
+    }
+  }
+  return placed;
+}
+
+// editor round: BEHAV is filled from catalog.json (loadCatalog); the page reads the same keys
+// generically (speed / zone / spots / r / y0 / y1 / dip / dart / peck).
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:false, alpha:false, stencil:false });
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0e13);
+scene.fog = new THREE.FogExp2(FOG_COL.clone(), 0.30);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.02, 12);
+
+const hemi = new THREE.HemisphereLight(0x7d9dae, 0x2b2620, 0.9);
+const sun = new THREE.DirectionalLight(0xfff3dd, 1.9);
+sun.position.set(1.05, 3.0, 1.65);
+scene.add(hemi, sun);
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ color:0x0c0e12 }));
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(7, 4), new THREE.ShaderMaterial({
+  fog:false, depthWrite:false,
+  vertexShader:'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader:`varying vec2 vUv;
+    void main(){
+      vec3 col = mix(vec3(0.012,0.016,0.024), vec3(0.045,0.055,0.070), vUv.y);
+      float g = exp(-pow(length((vUv - vec2(0.5,0.45)) * vec2(1.7,1.0)) * 2.4, 2.0));
+      col += vec3(0.085,0.125,0.145) * g;
+      gl_FragColor = vec4(col, 1.0);
+    }`
+}));
+backdrop.position.set(0, 1.3, -2.2);
+scene.add(backdrop);
+
+const U = {
+  uTime: { value: 0 },
+  uWaterY: { value: WATER_Y },
+  uFogCol: { value: FOG_COL },
+  uSunCol: { value: new THREE.Color(1.0, 0.96, 0.88).multiplyScalar(0.5) },
+};
+function inject(mat, caustic) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = U.uTime; sh.uniforms.uWaterY = U.uWaterY;
+    sh.uniforms.uFogCol = U.uFogCol; sh.uniforms.uSunCol = U.uSunCol;
+    sh.uniforms.uCaustic = { value: caustic || 0 };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWN;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vWN = normalize(mat3(modelMatrix) * normal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWPos;
+varying vec3 vWN;
+uniform float uTime; uniform float uWaterY; uniform vec3 uFogCol; uniform vec3 uSunCol; uniform float uCaustic;
+float aqCaus(vec2 p, float t){
+  float a = sin(p.x*140.0 + t*0.9) * sin(p.y*120.0 - t*0.7);
+  float b = sin((p.x+p.y)*62.0 + t*0.5);
+  float c = sin(p.x*210.0 - t*1.3) * sin(p.y*195.0 + t*1.1);
+  float v = (a*0.5+0.5)*(b*0.5+0.5)*0.65 + (c*0.5+0.5)*0.35;
+  return pow(v, 2.5);
+}`)
+      .replace('#include <tonemapping_fragment>', `{
+  vec3 nW = vWN * (gl_FrontFacing ? 1.0 : -1.0);
+  float dT = clamp((uWaterY - vWPos.y) * 1.7, 0.0, 1.0) * smoothstep(0.91, 0.935, vWPos.y);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * uFogCol * 2.3, dT * 0.32);
+  if (uCaustic > 0.0) {
+    gl_FragColor.rgb += uSunCol * aqCaus(vWPos.xz, uTime) * uCaustic * clamp(nW.y, 0.0, 1.0);
+  }
+}
+#include <tonemapping_fragment>`);
+  };
+}
+function causticFor(name) {
+  // tank-fix1: the sand caustic dropped 0.65 -> 0.30; with the tan albedo the old strength
+  // made the bed glow brighter than the corals (owner verdict on the last round).
+  if (/sand/i.test(name)) return 0.30;
+  if (/rock/i.test(name)) return 0.30;
+  if (/fin/i.test(name)) return 0.03;
+  if (/body|flesh|polyp|tent|coral|mat|cap|stalk|base/i.test(name)) return 0.12;
+  return 0;
+}
+const loader = new GLTFLoader();
+function loadGLB(url) {
+  return new Promise((res, rej) => {
+    fetch(url).then(r => { if (!r.ok) throw new Error(url + ' HTTP ' + r.status); return r.arrayBuffer(); })
+      .then(b => loader.parse(b, '', res, rej)).catch(rej);
+  });
+}
+function prepScene(root, fn) {
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.frustumCulled = false;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      inject(m, typeof fn === 'function' ? fn(o.name || '', m.name || '') : (fn !== undefined ? fn : causticFor(o.name || m.name || '')));
+      if (/glass/i.test(m.name || '')) { m.depthWrite = false; }
+    }
+  });
+  return root;
+}
+
+const ringArr = [];
+for (let i = 0; i < 8; i++) ringArr.push(new THREE.Vector4(0, 0, -99, 0));
+let ringIdx = 0;
+function addRing(x, z, amp, t) {
+  ringArr[ringIdx].set(x, z, t, amp);
+  ringIdx = (ringIdx + 1) % 8;
+}
+
+const WAVE_GLSL = `float waveH(vec2 p, float t){
+  return 0.0035*sin(p.x*38.0 + t*1.7) + 0.0028*sin(p.y*31.0 - t*1.3 + p.x*7.0)
+       + 0.0018*sin((p.x+p.y)*52.0 + t*2.3);
+}`;
+const surfGeo = new THREE.PlaneGeometry(1.496, 0.586, 96, 40);
+surfGeo.rotateX(-Math.PI / 2);
+const surfMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  uniforms: { uTime: U.uTime, uRings: { value: ringArr }, uSun: { value: new THREE.Vector3(0.35, 1, 0.55).normalize() } },
+  vertexShader: `uniform float uTime; varying vec3 vW; ${WAVE_GLSL}
+    void main(){
+      vec3 pos = position;
+      pos.y += waveH(pos.xz, uTime);
+      vec4 wp = modelMatrix * vec4(pos, 1.0);
+      vW = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: `uniform float uTime; uniform vec4 uRings[8]; uniform vec3 uSun; varying vec3 vW; ${WAVE_GLSL}
+    void main(){
+      vec2 p = vW.xz; float e = 0.004;
+      float h0 = waveH(p, uTime);
+      float dx = (waveH(p + vec2(e, 0.0), uTime) - h0) / e;
+      float dz = (waveH(p + vec2(0.0, e), uTime) - h0) / e;
+      vec3 n = normalize(vec3(-dx, 1.0, -dz));
+      vec3 v = normalize(cameraPosition - vW);
+      float fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
+      vec3 col = mix(vec3(0.05,0.20,0.28), vec3(0.55,0.78,0.88), fres);
+      vec3 r = reflect(-uSun, n);
+      col += vec3(1.0,0.96,0.88) * pow(max(dot(r, v), 0.0), 120.0) * 1.4;
+      float alpha = 0.26 + fres * 0.35;
+      for (int i = 0; i < 8; i++){
+        vec4 rg = uRings[i];
+        float age = uTime - rg.z;
+        if (age > 0.0 && age < 3.0 && rg.w > 0.0){
+          float d = distance(p, rg.xy);
+          float ring = exp(-pow((d - age*0.20)*34.0, 2.0)) * exp(-age*1.5) * rg.w;
+          col += vec3(0.55,0.72,0.80) * ring * 0.6;
+          alpha += ring * 0.35;
+        }
+      }
+      alpha *= 1.0 - 0.30 * pow(abs(v.y), 3.0);
+      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+    }`
+});
+const surf = new THREE.Mesh(surfGeo, surfMat);
+surf.position.y = WATER_Y;
+surf.renderOrder = 21;
+scene.add(surf);
+
+const bodyMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: { uDeep: { value: new THREE.Color(0.035, 0.14, 0.22) } },
+  vertexShader: `varying vec3 vW; varying vec3 vN;
+    void main(){
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: `uniform vec3 uDeep; varying vec3 vW; varying vec3 vN;
+    void main(){
+      vec3 vd = normalize(vW - cameraPosition);
+      float fwd = pow(max(dot(vd, vN), 0.0), 2.0);
+      float ramp = smoothstep(0.0, 1.0, (vW.y - 0.94) / 0.555);
+      float dist = length(vW - cameraPosition);
+      vec3 col = uDeep * (0.35 + 0.65 * ramp) * (0.45 + 0.9 * fwd) * (1.0 / (1.0 + dist * 0.35));
+      gl_FragColor = vec4(col, 0.42 * (0.35 + 0.65 * fwd));
+    }`
+});
+const bodyH = WATER_Y - 0.94;
+for (const [px, pz, ry, w] of [[0, -0.2925, 0, 1.495], [0, 0.2925, Math.PI, 1.495],
+                               [-0.7475, 0, Math.PI / 2, 0.585], [0.7475, 0, -Math.PI / 2, 0.585]]) {
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(w, bodyH), bodyMat);
+  q.position.set(px, 0.94 + bodyH / 2, pz);
+  q.rotation.y = ry;
+  q.renderOrder = 20;
+  scene.add(q);
+}
+
+const shaftMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  uniforms: { uTime: U.uTime },
+  vertexShader: `uniform float uTime; varying vec2 vUv;
+    void main(){
+      vUv = uv;
+      vec3 pos = position;
+      pos.x += sin(uTime*0.5 + uv.y*3.0) * 0.012 * (1.0 - uv.y);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+    }`,
+  fragmentShader: `uniform float uTime; varying vec2 vUv;
+    void main(){
+      float edge = pow(1.0 - abs(vUv.x - 0.5) * 2.0, 2.0);
+      // tank-fix1-c1: the owner wants the rays showing in the final picture; pow(vUv.y,1.4)
+      // at 0.15 kept them a stub under the surface. Gentler fall + a touch more alpha make
+      // the columns read down the water column without washing the scene.
+      float fall = pow(vUv.y, 0.9);
+      float flick = 0.8 + 0.2 * sin(uTime*0.7 + vUv.y*2.0);
+      float a = 0.20 * edge * fall * flick;
+      // tank-fix1-c1: AdditiveBlending multiplies src by srcAlpha, and rgb was already
+      // premultiplied by a — the rays were adding a*a (~0.008) and read invisible. Output
+      // alpha 1.0 so the intended a is what gets added.
+      gl_FragColor = vec4(vec3(1.0, 0.95, 0.82) * a, 1.0);
+    }`
+});
+const shaftDefs = [
+  [-0.55, -0.05, 0.16, 0.20, 0.15], [-0.35, 0.05, 0.11, -0.15, 0.18],
+  [-0.18, -0.12, 0.13, -0.20, -0.12], [0.05, -0.15, 0.12, 0.18, -0.14],
+  [0.30, 0.00, 0.15, 0.20, 0.10], [0.55, -0.08, 0.13, -0.16, 0.20],
+];
+for (const [sx, sz, sw, rz, rx] of shaftDefs) {
+  const g = new THREE.PlaneGeometry(sw, 0.55, 1, 6);
+  const m = new THREE.Mesh(g, shaftMat);
+  m.position.set(sx, WATER_Y - 0.275, sz);
+  m.rotation.z = rz; m.rotation.x = rx;
+  m.renderOrder = 19;
+  scene.add(m);
+}
+
+const bubMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { uOpacity: { value: 1 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){
+      vUv = uv;
+      #ifdef USE_INSTANCING
+        vec4 iw = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        vec3 center = (modelMatrix * iw).xyz;
+        float r = length(instanceMatrix[0].xyz);
+        vec3 toCam = cameraPosition - center;
+        vec3 right = normalize(cross(vec3(0.0,1.0,0.0), toCam));
+        vec3 up = normalize(cross(toCam, right));
+        vec3 wp = center + right * position.x * 2.2 * r + up * position.y * 2.2 * r;
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+      #else
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      #endif
+    }`,
+  fragmentShader: `uniform float uOpacity; varying vec2 vUv;
+    void main(){
+      vec2 q = (vUv - 0.5) * 2.0;
+      float d = length(q);
+      if (d > 1.0) discard;
+      float ring = smoothstep(0.72, 0.90, d) * (1.0 - smoothstep(0.94, 1.0, d));
+      float hi = exp(-pow(distance(vUv, vec2(0.36, 0.64)) * 6.5, 2.0));
+      float a = (ring * 0.55 + hi * 0.5 + 0.05) * uOpacity;
+      gl_FragColor = vec4(vec3(0.75, 0.85, 0.92) * (ring * 0.8 + hi * 0.9 + 0.08), a);
+    }`
+});
+const motesMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uOpacity: { value: 1 } },
+  vertexShader: bubMat.vertexShader,
+  fragmentShader: `uniform float uOpacity; varying vec2 vUv;
+    void main(){
+      vec2 q = (vUv - 0.5) * 2.0;
+      float d = length(q);
+      if (d > 1.0) discard;
+      float a = exp(-d*d*3.2) * 0.16 * uOpacity;
+      gl_FragColor = vec4(vec3(0.7, 0.8, 0.85) * a, a);
+    }`
+});
+const N_BUB = 56, N_MOTE = 40;
+const bubMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), bubMat, N_BUB);
+const moteMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), motesMat, N_MOTE);
+bubMesh.frustumCulled = false; moteMesh.frustumCulled = false;
+bubMesh.renderOrder = 22; moteMesh.renderOrder = 22;
+scene.add(bubMesh, moteMesh);
+
+const EMIT = [
+  { x: -0.45, z: 0.02, n: 32 },
+  { x: 0.45, z: 0.00, n: 24 },
+];
+let bubbles = [], motes = [];
+function resetFX() {
+  bubbles = [];
+  for (const e of EMIT) {
+    for (let i = 0; i < e.n; i++) {
+      bubbles.push({
+        em: e, x: e.x + (rng() - 0.5) * 0.03, z: e.z + (rng() - 0.5) * 0.03,
+        y: sandH(e.x, e.z) + rng() * 0.45,
+        r: 0.0035 + rng() * 0.006, vy: 0.055 + rng() * 0.05, ph: rng() * 6.28,
+      });
+    }
+  }
+  motes = [];
+  for (let i = 0; i < N_MOTE; i++) {
+    motes.push({
+      x: (rng() - 0.5) * 1.36, y: 0.98 + rng() * 0.46, z: (rng() - 0.5) * 0.52,
+      r: 0.002 + rng() * 0.0035, vx: (rng() - 0.5) * 0.006, vy: (rng() - 0.5) * 0.004, vz: (rng() - 0.5) * 0.006,
+    });
+  }
+  for (let i = 0; i < 8; i++) ringArr[i].set(0, 0, -99, 0);
+  ringIdx = 0;
+  lastRing = -9;
+}
+let lastRing = -9;
+const _m4 = new THREE.Matrix4();
+function stepFX(dt, t) {
+  for (const b of bubbles) {
+    b.y += b.vy * dt;
+    b.x += Math.sin(t * 2.1 + b.ph) * 0.006 * dt;
+    b.z += Math.cos(t * 1.7 + b.ph) * 0.006 * dt;
+    if (b.y > WATER_Y - 0.012) {
+      if (t - lastRing > 0.35) { addRing(b.x, b.z, 0.5 + b.r * 40, t); lastRing = t; }
+      b.y = sandH(b.em.x, b.em.z) + 0.004;
+      b.x = b.em.x + (rng() - 0.5) * 0.03;
+      b.z = b.em.z + (rng() - 0.5) * 0.03;
+    }
+  }
+  for (const m of motes) {
+    m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt;
+    if (Math.abs(m.x) > 0.68) m.vx *= -1;
+    if (Math.abs(m.z) > 0.26) m.vz *= -1;
+    if (m.y < 0.98 || m.y > 1.46) m.vy *= -1;
+  }
+}
+function drawFX() {
+  let i = 0;
+  for (const b of bubbles) {
+    _m4.makeScale(b.r, b.r, b.r);
+    _m4.setPosition(b.x, b.y, b.z);
+    bubMesh.setMatrixAt(i++, _m4);
+  }
+  bubMesh.instanceMatrix.needsUpdate = true;
+  i = 0;
+  for (const m of motes) {
+    _m4.makeScale(m.r, m.r, m.r);
+    _m4.setPosition(m.x, m.y, m.z);
+    moteMesh.setMatrixAt(i++, _m4);
+  }
+  moteMesh.instanceMatrix.needsUpdate = true;
+}
+
+const fishes = [];
+const fishGroups = {};
+const finMats = [];
+const finTransOrig = [];
+let transForced = false;
+const speciesCache = {};
+let followIdx = -1;
+
+async function getSpecies(sp) {
+  if (!speciesCache[sp.id]) {
+    const [g0, g1] = await Promise.all([loadGLB(sp.lod0), loadGLB(sp.lod1)]);
+    prepScene(g0.scene, () => 0);
+    prepScene(g1.scene, () => 0);
+    const clip0 = g0.animations.find(a => a.name === 'swim') || g0.animations[0];
+    const clip1 = g1.animations.find(a => a.name === 'swim') || g1.animations[0];
+    g0.scene.traverse(o => {
+      if (!o.isMesh) return;
+      for (const m of (Array.isArray(o.material) ? o.material : [o.material]))
+        if (m.transmission > 0) { finMats.push(m); finTransOrig.push(m.transmission); }
+    });
+    speciesCache[sp.id] = { g0, g1, clip0, clip1 };
+  }
+  return speciesCache[sp.id];
+}
+
+function pickAnchor(sp, f) {
+  const b = BEHAV[sp.id] || { speed: 0.06, y0: 1.1, y1: 1.4 };
+  if (b.peck) return;
+  if (b.dip && b.zone) {
+    const a = rng() * 6.283, r = rng() * b.zone.r * 0.8;
+    f.anchor.set(b.zone.c[0] + Math.cos(a) * r, b.y0 + rng() * (b.y1 - b.y0) * 0.6, b.zone.c[2] + Math.sin(a) * r);
+    return;
+  }
+  if (b.spots) {
+    const s = b.spots[Math.floor(rng() * b.spots.length)];
+    const a = rng() * 6.283, r = rng() * (b.r || 0.05);
+    const yBase = b.y0 === 'floor' ? sandH(s[0], s[1]) + 0.02 : b.y0;
+    f.anchor.set(s[0] + Math.cos(a) * r, yBase + rng() * (b.y1 - yBase) * 0.6, s[1] + Math.sin(a) * r);
+    return;
+  }
+  const limX = sp.id === 'sixline' ? 0.56 : 0.54, limZ = 0.17;
+  f.anchor.set((rng() - 0.5) * 2 * limX, b.y0 + rng() * (b.y1 - b.y0), (rng() - 0.5) * 2 * limZ);
+}
+
+function resetFish(f) {
+  const sp = f.sp;
+  f.pos.set((rng() - 0.5) * 1.2, 1.05 + rng() * 0.35, (rng() - 0.5) * 0.4);
+  f.vel.set(0, 0, 0);
+  f.anchorT = 1 + rng() * 3;
+  f.dipCd = 4 + rng() * 7; f.dipDur = 0; f.dipping = false;
+  f.dartCd = 2 + rng() * 4; f.dartDur = 0; f.darting = false;
+  f.peckCd = 0; f.pecking = false; f.peckDur = 0;
+  f.bank = 0; f.prevHeading = 0;
+  pickAnchor(sp, f);
+  f.pos.lerp(f.anchor, 0.5);
+}
+
+function makeFish(sp) {
+  const cache = speciesCache[sp.id];
+  const lod = new THREE.LOD();
+  const c0 = SkeletonUtils.clone(cache.g0.scene);
+  const c1 = SkeletonUtils.clone(cache.g1.scene);
+  lod.addLevel(c0, 0);
+  lod.addLevel(c1, sp.lodD);
+  const mixers = [];
+  for (const [g, clip] of [[c0, cache.clip0], [c1, cache.clip1]]) {
+    if (!clip) continue;
+    const mx = new THREE.AnimationMixer(g);
+    const act = mx.clipAction(clip);
+    act.play();
+    act.time = rng() * clip.duration;
+    mixers.push([mx, act]);
+  }
+  const f = {
+    sp, lod, mixers, fishR: sp.len * 0.35, peckI: Math.floor(rng() * peckPts.length),
+    pos: new THREE.Vector3(), vel: new THREE.Vector3(), anchor: new THREE.Vector3(),
+    bq: new THREE.Quaternion(),
+    speedMul: 0.85 + rng() * 0.3, phase: rng() * 6.283,
+  };
+  lod.userData.fishIdx = fishes.length;
+  resetFish(f);
+  lod.position.copy(f.pos);
+  fishGroups[sp.id].add(lod);
+  fishes.push(f);
+  // editor round: every fish is also a placed item (the "In the tank" list and saves walk `placed`)
+  placed.push({ uid: uidSeq++, kind: 'fish', sp: sp.id, f });
+  return f;
+}
+
+const colliders = rockSpheres.slice();
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _q1 = new THREE.Quaternion();
+const _qc = new THREE.Quaternion();
+const _xA = new THREE.Vector3(1, 0, 0), _zA = new THREE.Vector3(0, 0, 1), _yA = new THREE.Vector3(0, 1, 0);
+
+function stepFish(f, dt, t) {
+  const sp = f.sp, b = BEHAV[sp.id] || { speed: 0.06, y0: 1.1, y1: 1.4 };
+  f.anchorT -= dt; f.dipCd -= dt; f.dartCd -= dt;
+  if (f.anchorT <= 0) { pickAnchor(sp, f); f.anchorT = 2.5 + rng() * 3.5; }
+  if (b.dip) {
+    if (!f.dipping && f.dipCd <= 0) { f.dipping = true; f.dipDur = 2.5 + rng() * 2; }
+    if (f.dipping) { f.dipDur -= dt; if (f.dipDur <= 0) { f.dipping = false; f.dipCd = 7 + rng() * 6; } }
+  }
+  if (b.dart) {
+    if (!f.darting && f.dartCd <= 0) { f.darting = true; f.dartDur = 0.35 + rng() * 0.3; }
+    if (f.darting) { f.dartDur -= dt; if (f.dartDur <= 0) { f.darting = false; f.dartCd = 3 + rng() * 5; } }
+  }
+  if (b.peck) {
+    if (f.pecking) {
+      f.peckDur -= dt;
+      if (f.peckDur <= 0) {
+        f.pecking = false; f.peckCd = 0.2 + rng() * 0.5;
+        f.peckI = (f.peckI + 1 + Math.floor(rng() * (peckPts.length - 1))) % peckPts.length;
+      }
+    } else {
+      f.peckCd -= dt;
+      if (f.peckCd <= 0 && f.pos.distanceTo(peckPts[f.peckI].target) < 0.03) { f.pecking = true; f.peckDur = 1.2 + rng() * 1.6; }
+    }
+  }
+  let tgt = f.anchor, speed = b.speed * f.speedMul * (f.darting ? 2.4 : 1) * (f.dipping ? 0.55 : 1);
+  if (b.dip && f.dipping && anemoneSphere) {
+    const an = anemoneSphere;
+    tgt = _v1.set(an.c.x + (rng() - 0.5) * 0.02, an.c.y - 0.02, an.c.z + (rng() - 0.5) * 0.02);
+  } else if (b.peck) {
+    tgt = f.pecking ? f.pos : peckPts[f.peckI].target;
+    if (f.pecking) speed = 0;
+  }
+  const desired = _v2.set(tgt.x - f.pos.x, tgt.y - f.pos.y, tgt.z - f.pos.z);
+  const dist = desired.length();
+  if (dist < 0.018 || speed === 0) desired.set(0, 0, 0);
+  else desired.multiplyScalar(speed / dist);
+  desired.x += Math.sin(t * 0.9 + f.phase) * speed * 0.3;
+  desired.y += Math.sin(t * 0.63 + f.phase * 2) * speed * 0.18;
+  desired.z += Math.cos(t * 0.8 + f.phase) * speed * 0.3;
+  for (const s of colliders) {
+    // aq-polish fix 4: a pecking fish is allowed to sit at its peck point — the rock spheres
+    // used to push it back out before it ever got within the 0.02 m trigger, so the peck
+    // (and its small dip) never happened at all.
+    if (b.peck && f.pos.distanceTo(peckPts[f.peckI].target) < 0.20) continue;
+    if (s === anemoneSphere && (f.dipping || (f.sp.id === 'clownfish' && f.dipCd < 1.2))) continue;
+    // the clownfish nests in the anemone's rock crevice: the rock spheres covering that seat
+    // would shove it outside its own hover radius, so a clownfish approaching/dipping the
+    // anemone ignores rock spheres within 0.10 m of the anemone centre.
+    if (anemoneSphere && f.sp.id === 'clownfish' && (s.kind === 'rock' || (s.kind === 'coral' && s.id !== 'anemone'))
+        && s.c.distanceTo(anemoneSphere.c) < 0.10 && (f.dipping || f.dipCd < 1.5)) continue;
+    const d = f.pos.distanceTo(s.c);
+    const need = s.r + f.fishR + 0.015;
+    if (d < need + 0.03 && d > 1e-6) {
+      _v3.copy(f.pos).sub(s.c).divideScalar(d);
+      desired.addScaledVector(_v3, (need + 0.03 - d) * 6);
+    }
+  }
+  const y0 = b.y0 === 'floor' ? sandH(f.pos.x, f.pos.z) + f.fishR * 0.55 : b.y0;
+  if (f.pos.y < y0 + 0.03) desired.y += (y0 + 0.03 - f.pos.y) * 4;
+  if (f.pos.y > b.y1 - 0.03) desired.y -= (f.pos.y - (b.y1 - 0.03)) * 4;
+  f.vel.lerp(desired, Math.min(1, 3 * dt));
+  f.pos.addScaledVector(f.vel, dt);
+  const bx = INNER_X - 0.004 - f.fishR, bz = INNER_Z - 0.004 - f.fishR;
+  f.pos.x = clamp(f.pos.x, -bx, bx);
+  f.pos.z = clamp(f.pos.z, -bz, bz);
+  f.pos.y = clamp(f.pos.y, sandH(f.pos.x, f.pos.z) + f.fishR * 0.55, WATER_Y - 0.012 - f.fishR * 0.4);
+  for (const s of colliders) {
+    if (s === anemoneSphere && f.dipping) continue;
+    if (b.peck && f.pos.distanceTo(peckPts[f.peckI].target) < 0.20) continue;
+    if (anemoneSphere && f.sp.id === 'clownfish' && (s.kind === 'rock' || (s.kind === 'coral' && s.id !== 'anemone'))
+        && s.c.distanceTo(anemoneSphere.c) < 0.10 && (f.dipping || f.dipCd < 1.5)) continue;
+    const d = f.pos.distanceTo(s.c);
+    const need = s.r + f.fishR * 0.8;
+    if (d < need && d > 1e-6) {
+      _v3.copy(f.pos).sub(s.c).divideScalar(d);
+      f.pos.copy(s.c).addScaledVector(_v3, need);
+      const vn = f.vel.dot(_v3);
+      if (vn < 0) f.vel.addScaledVector(_v3, -vn * 1.3);
+    }
+  }
+}
+
+function orientFish(f, dt) {
+  const spd = f.vel.length();
+  f.lod.position.copy(f.pos);
+  // TASK fix: every fish stays near level — the forward vector's pitch is clamped to
+  // +/-20 deg (the copperband used to swim straight up and down, nose up, when its
+  // velocity went vertical; shots/anemone-clownfish.png of the old page showed it).
+  // aq-polish fix 4: on top of that a hard cap — the rendered nose never exceeds
+  // +/-25 deg, near-still fish level out, and the peck stays a small nose-down dip.
+  const PITCH_LIM = 0.349;
+  const PITCH_CAP = 0.43633;
+  if (spd > 1e-4) {
+    _v1.copy(f.vel);
+    const hl = Math.hypot(_v1.x, _v1.z);
+    if (hl > 1e-6) {
+      const pitch = Math.asin(clamp(_v1.y / spd, -1, 1));
+      const pc = clamp(pitch, -PITCH_LIM, PITCH_LIM);
+      _v1.set(f.vel.x, 0, f.vel.z);
+      if (_v1.lengthSq() < 1e-12) _v1.set(1, 0, 0);
+      _v1.normalize().multiplyScalar(Math.cos(pc));
+      _v1.y = Math.sin(pc);
+    } else {
+      _v1.set(1, 0, 0);
+    }
+    _v1.normalize();
+    const heading = Math.atan2(_v1.z, _v1.x);
+    let dh = heading - f.prevHeading;
+    while (dh > Math.PI) dh -= 2 * Math.PI;
+    while (dh < -Math.PI) dh += 2 * Math.PI;
+    f.prevHeading = heading;
+    const bankT = clamp(-dh / Math.max(dt, 1e-3) * 0.22, -0.55, 0.55);
+    f.bank += (bankT - f.bank) * Math.min(1, dt * 4);
+    _v2.copy(_yA).addScaledVector(_v1, -_yA.dot(_v1));
+    if (_v2.lengthSq() < 1e-6) _v2.set(0, 0, 1);
+    _v2.normalize();
+    _v3.crossVectors(_v1, _v2);
+    _m4.makeBasis(_v1, _v2, _v3);
+    f.bq.setFromRotationMatrix(_m4);
+    _q1.setFromAxisAngle(_xA, f.bank);
+    f.bq.multiply(_q1);
+  }
+  // aq-polish fix 4: a near-still fish levels out toward its yaw-only heading instead of
+  // holding the steep pitch of its last move (a parked mandarin read as nose-down 20 deg).
+  if (spd < 0.012) {
+    _v1.set(1, 0, 0).applyQuaternion(f.bq);
+    const h = Math.atan2(_v1.z, _v1.x);
+    _v1.set(Math.cos(h), 0, Math.sin(h));
+    _v2.copy(_yA);
+    _v3.crossVectors(_v1, _v2);
+    _m4.makeBasis(_v1, _v2, _v3);
+    _q1.setFromRotationMatrix(_m4);
+    f.bq.slerp(_q1, Math.min(1, dt * 2.5));
+  }
+  f.lod.quaternion.copy(f.bq);
+  if (f.pecking) {
+    // aq-polish fix 4: the peck is a SMALL nose-down dip (<= ~9 deg) about the lateral axis,
+    // applied from the persistent base quaternion so the dip keeps animating while the
+    // peck holds the fish still (speed 0 freezes the heading path above).
+    _q1.setFromAxisAngle(_zA, -0.10 + 0.06 * Math.sin(perfT * 7));
+    f.lod.quaternion.multiply(_q1);
+  }
+  // aq-polish fix 4: hard cap — the rendered nose never points steeper than +/-25 deg.
+  const fw = _v1.set(1, 0, 0).applyQuaternion(f.lod.quaternion);
+  const pit = Math.asin(clamp(fw.y, -1, 1));
+  const pc = clamp(pit, -PITCH_CAP, PITCH_CAP);
+  if (Math.abs(pc - pit) > 1e-6) {
+    _q1.setFromAxisAngle(_zA, pc - pit);
+    f.lod.quaternion.multiply(_q1);
+  }
+}
+function applyFishVisuals(f, dt) {
+  const spd = f.vel.length();
+  for (const [mx, act] of f.mixers) {
+    act.timeScale = clamp(0.55 + spd * 4, 0.5, 1.7);
+    mx.update(dt);
+  }
+}
+
+// ============================== EDITOR ==============================
+// placed = every item currently in the tank (fish, corals, decor). Each record:
+//   fish:  { uid, kind:'fish', sp, f }
+//   coral/decor: { uid, kind, sp, obj, q0 (seat orientation), baseQ, yaw, scale, baseScale,
+//                  tint, sink, col (collision sphere), sway|null, mixers|null, mixerPhase,
+//                  ownMats (materials cloned per item -> disposable on removal) }
+const placed = [];
+let uidSeq = 1;
+let editMode = false;
+let placing = null;        // catalog entry awaiting a tap/click placement
+let selected = null;       // selected placed coral/decor
+let dragItem = null;       // item being dragged along the surfaces
+let dragMoved = false;
+let fishSwim = true;
+let curTab = 'catalog';
+let selBox = null;         // BoxHelper outline of the selection
+const flatState = { mats: [], children: [], fog: null, bg: null };  // aq-pages flat-silhouette test pass
+let placeRing = null;      // placement indicator ring
+let surfaceMeshes = [];    // [rockMesh, sandMesh] for seat ray casts
+let rockMesh = null;       // the tank rock mesh (seat ray casts + default colony seats)
+const coralSrc = {};       // id -> { g0, g1 } loaded coral source glTFs (all catalog coral species)
+const colonyFarGeo = {};   // sp -> simplified LOD1 geometries, built once, shared by far copies
+let saveTimer = 0;
+let storageOK = true;
+let defaultItemCount = 0;  // item count of the default tank (for the fps warning)
+
+function registerPlaced(it) {
+  placed.push(it);
+  (colonyGroups[it.sp] = colonyGroups[it.sp] || []).push(it.obj);
+  scene.add(it.obj);
+  it.col = { c: new THREE.Vector3(), r: 0.03, kind: 'coral', id: it.sp };
+  colliders.push(it.col);
+  colonySpheres.push(it.col);
+  if (it.sp === 'anemone') anemoneSphere = it.col;
+}
+function unregisterPlaced(it) {
+  const pi = placed.indexOf(it); if (pi >= 0) placed.splice(pi, 1);
+  const ci = colliders.indexOf(it.col); if (ci >= 0) colliders.splice(ci, 1);
+  const si = colonySpheres.indexOf(it.col); if (si >= 0) colonySpheres.splice(si, 1);
+  const gi = colonyGroups[it.sp];
+  if (gi) { const k = gi.indexOf(it.obj); if (k >= 0) gi.splice(k, 1); }
+  if (it.col === anemoneSphere) anemoneSphere = null;
+  scene.remove(it.obj);
+  if (it.ownMats) it.obj.traverse(o => {
+    if (!o.isMesh) return;
+    for (const m of (Array.isArray(o.material) ? o.material : [o.material])) m.dispose();
+  });
+}
+// collision sphere of a placed coral/decor. The original seated spheres sat straight above the
+// seat (useUp false, exactly the pre-editor formula); after any edit the sphere follows the
+// item's up vector like the colony spheres did.
+function updateItemCollider(it, useUp) {
+  const meta = CAT_BY_ID[it.sp];
+  const s = it.scale;
+  it.col.r = Math.max(0.024, meta.size.len * 0.38 * s);
+  if (useUp) {
+    _v1.set(0, 1, 0).applyQuaternion(it.baseQ || it.obj.quaternion);
+    it.col.c.copy(it.obj.position).addScaledVector(_v1, meta.size.h * 0.42 * s);
+  } else {
+    it.col.c.set(it.obj.position.x, it.obj.position.y + meta.size.h * 0.42 * s, it.obj.position.z);
+  }
+}
+// seat orientation: up aligned to the surface normal (down-facing seats blended toward +Y, the
+// colony rule), then the yaw spin around that up.
+const _upV = new THREE.Vector3(0, 1, 0);
+function seatQuat(n, yaw) {
+  const upv = n.y < -0.15 ? n.clone().addScaledVector(_upV, 1.2).normalize() : n;
+  const q = new THREE.Quaternion().setFromUnitVectors(_upV, upv);
+  q.multiply(new THREE.Quaternion().setFromAxisAngle(_upV, yaw || 0));
+  return q;
+}
+const _qy = new THREE.Quaternion();
+function applyItemQuat(it) {
+  it.baseQ.copy(it.q0).multiply(_qy.setFromAxisAngle(_yA, it.yaw));
+  it.obj.quaternion.copy(it.baseQ);
+}
+// placement rules — the colony rules of the default tank, applied to an editor seat:
+// no floating (the seat IS a ray hit on the real mesh, sunk a few mm along -n), nothing
+// touching the front glass (z within [-0.26, 0.21]), sand-only species only on sand, and no
+// rock seat buried in the bed.
+function seatValid(p, kindHit, entry) {
+  if (p.z < -0.26 || p.z > 0.21) return false;
+  if (p.y < 0.94 || p.y > 1.32) return false;
+  const place = entry.place || 'any';
+  if (place === 'on-rock' && kindHit !== 'rock') return false;
+  if (place === 'on-sand' && kindHit !== 'sand') return false;
+  if (kindHit === 'rock' && p.y < sandH(p.x, p.z) + 0.008) return false;
+  return true;
+}
+// build the static tinted LOD object a colony copy uses (shared source geometry, cloned
+// tinted material per item) — the aq-fill colony build, generalised to any coral species.
+function buildCoralObject(sp, tint) {
+  const meta = CAT_BY_ID[sp];
+  const src = coralSrc[sp];
+  const lod = new THREE.LOD();
+  for (const [g, dist] of [[src.g0.scene, 0], [src.g1.scene, meta.lodD]]) {
+    g.updateMatrixWorld(true);
+    const cp = new THREE.Group();
+    let mi = 0;
+    g.traverse(o => {
+      if (!o.isMesh) return;
+      const geo = (dist > 0 && colonyFarGeo[sp] && colonyFarGeo[sp][mi]) ? colonyFarGeo[sp][mi] : o.geometry;
+      mi++;
+      const m = o.material.clone();
+      m.color.setRGB(...COLONY_TINTS[sp][tint % COLONY_TINTS[sp].length]);
+      inject(m, 0.12);
+      const nm = new THREE.Mesh(geo, m);
+      o.matrixWorld.decompose(nm.position, nm.quaternion, nm.scale);
+      cp.add(nm);
+    });
+    lod.addLevel(cp, dist);
+  }
+  return lod;
+}
+// ---- aq-polish fix 5: flat zoanthid mats ----
+// Real zoanthid colonies spread as a flat mat of polyps one polyp deep over the rock surface,
+// not a ball of stacked polyps (the old look). Rev 1 scattered decimated polyp copies over a
+// ray-cast patch and read as debris at close range; the mat is now the colony model itself
+// squashed along the seat normal (inner scale Y 0.35): the same polyps, projected into one
+// flat crust over a patch of rock, seated and tilted flush on the rock like every colony, so
+// the patch follows the surface. Colour morphs stay: buildCoralObject tints per item.
+function buildMatObject(sp, tint) {
+  const lod = buildCoralObject(sp, tint || 0);
+  const g = new THREE.Group();
+  lod.scale.set(1, 0.35, 1);
+  g.add(lod);
+  return g;
+}
+// decor item: pull a named node out of an (already loaded, or loadable) glb and clone it with
+// shared geometry + injected materials. The tank is loaded at init, so rock/led decor is free.
+const loadedByURL = {};
+async function getDecorObject(entry) {
+  const url = entry.model.lod0;
+  let root = loadedByURL[url];
+  if (!root) { const g = await loadGLB(url); loadedByURL[url] = g.scene; root = g.scene; }
+  const src = root.getObjectByName(entry.model.node);
+  if (!src) throw new Error('decor node not found: ' + entry.model.node);
+  src.updateMatrixWorld(true);
+  const cp = new THREE.Group();
+  src.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material.clone();
+    inject(m, causticFor(o.name || m.name || ''));
+    const nm = new THREE.Mesh(o.geometry, m);
+    o.matrixWorld.decompose(nm.position, nm.quaternion, nm.scale);
+    cp.add(nm);
+  });
+  return cp;
+}
+// create + register a coral or decor item at a seat. seat = { p, n, sink, yaw, scale?, tint? }
+async function addPlaced(entry, seat) {
+  const isDecor = entry.group === 'decor';
+  // aq-polish fix 5: an editor-added zoanthid is a flat mat as well
+  const obj = isDecor ? await getDecorObject(entry)
+    : entry.id === 'zoanthid' ? buildMatObject(entry.id, seat.tint)
+    : buildCoralObject(entry.id, seat.tint);
+  const baseScale = seat.scale !== undefined ? seat.scale : (entry.defaultScale || 1);
+  const it = {
+    uid: uidSeq++, kind: isDecor ? 'decor' : 'coral', sp: entry.id, obj,
+    q0: seatQuat(seat.n, seat.yaw || 0), yaw: seat.yaw || 0,
+    scale: baseScale, baseScale, tint: seat.tint || 0,
+    sink: seat.sink !== undefined ? seat.sink : 0.004,
+    ownMats: true, mixers: null, mixerPhase: 0,
+    sway: isDecor ? null : { phase: prng() * 6.283, a1: 0.012 + prng() * 0.008, a2: 0.008 + prng() * 0.006, f1: 0.5 + prng() * 0.4, f2: 0.7 + prng() * 0.5 },
+  };
+  it.baseQ = it.q0.clone();
+  const pos = seat.p.clone().addScaledVector(seat.n, -it.sink);
+  obj.position.copy(pos);
+  obj.scale.setScalar(it.scale);
+  applyItemQuat(it);
+  registerPlaced(it);
+  updateItemCollider(it, true);
+  return it;
+}
+function removePlacedItem(it) {
+  if (selected === it) deselect();
+  unregisterPlaced(it);
+  rebuildTankList();
+  markDirty();
+}
+function removeFishItem(it) {
+  const f = it.f;
+  if (followIdx >= 0 && fishes[followIdx] === f) setFollow(-1);
+  fishGroups[it.sp].remove(f.lod);
+  for (const [mx] of f.mixers) mx.stopAllAction();
+  const fi = fishes.indexOf(f); if (fi >= 0) fishes.splice(fi, 1);
+  fishes.forEach((ff, i) => { ff.lod.userData.fishIdx = i; });
+  const pi = placed.indexOf(it); if (pi >= 0) placed.splice(pi, 1);
+  rebuildTankList();
+  markDirty();
+}
+
+// ---- placement indicator + selection outline ----
+function ensurePlaceRing() {
+  if (placeRing) return placeRing;
+  placeRing = new THREE.Mesh(new THREE.RingGeometry(0.018, 0.030, 28),
+    new THREE.MeshBasicMaterial({ color: 0x66ff99, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  placeRing.renderOrder = 40;
+  scene.add(placeRing);
+  return placeRing;
+}
+function showPlaceRing(hit, ok) {
+  const r = ensurePlaceRing();
+  r.visible = !!hit;
+  if (!hit) return;
+  r.position.copy(hit.p).addScaledVector(hit.n, 0.003);
+  r.quaternion.setFromUnitVectors(_upV, hit.n);
+  r.material.color.setHex(ok ? 0x66ff99 : 0xff6655);
+}
+function ensureSelBox() {
+  if (!selBox) { selBox = new THREE.BoxHelper(undefined, 0x7fd4ff); selBox.renderOrder = 41; }
+  return selBox;
+}
+// aq-pages: the outline the owner sees is a screen-space rectangle, drawn in an overlay pass at
+// the projected bounding box of the visible level's vertices. The old 3D BoxHelper drew the
+// world AABB as lines in the scene: its near-face corners magnify further than the coral's own
+// pixels, so the drawn box sat wider on one side than the silhouette (owner shot: box left of
+// the toadstool). The selBox object stays as a world-bounds audit target (selDebug), unrendered.
+const overlayScene = new THREE.Scene();
+const overlayCam = new THREE.OrthographicCamera(-1, 1, 1, -1, -10, 10);
+let selRect = null;
+function ensureSelRect() {
+  if (!selRect) {
+    selRect = new THREE.LineLoop(new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: 0x7fd4ff, depthTest: false, depthWrite: false }));
+    selRect.frustumCulled = false;
+    selRect.visible = false;
+    overlayScene.add(selRect);
+  }
+  return selRect;
+}
+function renderOverlay() {
+  if (!selRect || !selRect.visible) return;
+  renderer.autoClear = false;
+  renderer.render(overlayScene, overlayCam);
+  renderer.autoClear = true;
+}
+const _pv = new THREE.Vector3();
+function updateSelRect() {
+  if (!selected) { if (selRect) selRect.visible = false; return; }
+  const lv = itemVisibleLevel(selected);
+  lv.updateMatrixWorld(true);
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  lv.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    const pos = o.geometry.getAttribute && o.geometry.getAttribute('position');
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i++) {
+      _pv.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).project(camera);
+      const sx = (_pv.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-_pv.y * 0.5 + 0.5) * window.innerHeight;
+      if (sx < minX) minX = sx;
+      if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy;
+      if (sy > maxY) maxY = sy;
+    }
+  });
+  if (minX > maxX) { if (selRect) selRect.visible = false; return; }
+  const r = ensureSelRect();
+  const W2 = window.innerWidth / 2, H2 = window.innerHeight / 2;
+  if (!r.geometry.getAttribute('position')) r.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
+  const a = r.geometry.getAttribute('position');
+  const C = [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]];
+  for (let i = 0; i < 4; i++) a.setXY(i, C[i][0] - W2, H2 - C[i][1]);
+  a.needsUpdate = true;
+  r.geometry.computeBoundingSphere();
+  overlayCam.left = -W2; overlayCam.right = W2; overlayCam.top = H2; overlayCam.bottom = -H2;
+  overlayCam.updateProjectionMatrix();
+  r.visible = true;
+}
+// aq-polish fix 1: the outline hugs the coral that is actually ON SCREEN. The old box came
+// from BoxHelper.setFromObject(item), i.e. the bind-pose bounds of EVERY LOD level unioned —
+// for the sway-posed skinned corals that box floated away from the rendered mesh (the
+// coral-selected shot showed it sitting to the left). Now every frame the box is recomputed
+// from the world bounds of the visible LOD level, with skinned vertices posed (precise).
+const _selBoxTmp = new THREE.Box3();
+function itemVisibleLevel(it) {
+  let o = it.obj;
+  // the mat wraps its LOD in a group (the group carries the item transform, the inner LOD the
+  // flattening scale); the bounds follow the visible level either way
+  if (o.isGroup && o.children.length === 1 && o.children[0].isLOD) o = o.children[0];
+  if (o.isLOD && o.levels && o.levels.length) {
+    const vis = o.levels.findIndex(l => l.object.visible);
+    const idx = vis >= 0 ? vis : (o._currentLevel || 0);
+    const lv = o.levels[Math.min(idx, o.levels.length - 1)];
+    if (lv) return lv.object;
+  }
+  return o;
+}
+function itemWorldBox(it, out) {
+  it.obj.updateMatrixWorld(true);
+  return out.setFromObject(itemVisibleLevel(it), true);
+}
+function setSelBoxFromBox(box) {
+  if (box.isEmpty() || !selBox) return;
+  const pos = selBox.geometry.getAttribute('position');
+  const a = pos.array;
+  const mn = box.min, mx = box.max;
+  const C = [
+    [mx.x, mx.y, mx.z], [mn.x, mx.y, mx.z], [mn.x, mn.y, mx.z], [mx.x, mn.y, mx.z],
+    [mx.x, mx.y, mn.z], [mn.x, mx.y, mn.z], [mn.x, mn.y, mn.z], [mx.x, mn.y, mn.z],
+  ];
+  for (let i = 0; i < 8; i++) { a[i * 3] = C[i][0]; a[i * 3 + 1] = C[i][1]; a[i * 3 + 2] = C[i][2]; }
+  pos.needsUpdate = true;
+  selBox.geometry.computeBoundingSphere();
+}
+function selectItem(it) {
+  selected = it;
+  const b = ensureSelBox();
+  itemWorldBox(it, _selBoxTmp);
+  setSelBoxFromBox(_selBoxTmp);
+  updateSelRect();
+  showSelBar();
+}
+function deselect() {
+  selected = null;
+  if (selRect) selRect.visible = false;
+  const sb = document.getElementById('selBar');
+  if (sb) sb.style.display = 'none';
+}
+function updateSelBox() {
+  if (selected && selBox) { itemWorldBox(selected, _selBoxTmp); setSelBoxFromBox(_selBoxTmp); }
+}
+// ---- selection toolbar ----
+function showSelBar() {
+  const it = selected;
+  if (!it) return;
+  document.getElementById('selBar').style.display = 'block';
+  document.getElementById('selName').textContent = CAT_BY_ID[it.sp].name;
+  const rot = document.getElementById('selRot');
+  const deg = ((it.yaw * 180 / Math.PI) % 360 + 360) % 360;
+  rot.value = String(Math.round(deg));
+  document.getElementById('selRotV').textContent = Math.round(deg) + '°';
+  const sz = document.getElementById('selSize');
+  const pct = clamp(Math.round(it.scale / it.baseScale * 100), 70, 130);
+  sz.value = String(pct);
+  document.getElementById('selSizeV').textContent = pct + '%';
+}
+function selRotate(deg) {
+  if (!selected) return;
+  selected.yaw = deg * Math.PI / 180;
+  applyItemQuat(selected);
+  updateItemCollider(selected, true);
+  updateSelBox();
+  markDirty();
+}
+function selScalePct(pct) {
+  if (!selected) return;
+  selected.scale = selected.baseScale * clamp(pct, 70, 130) / 100;
+  selected.obj.scale.setScalar(selected.scale);
+  updateItemCollider(selected, true);
+  updateSelBox();
+  markDirty();
+}
+function selDelete() {
+  if (!selected) return;
+  removePlacedItem(selected);
+}
+// ---- edit mode ----
+function setEditMode(on) {
+  editMode = !!on;
+  const cb = document.getElementById('edToggle');
+  if (cb) cb.checked = editMode;
+  if (!editMode) { deselect(); cancelPlacing(); }
+  canvas.style.cursor = editMode ? 'crosshair' : '';
+  updateHint();
+}
+function startPlacing(entry) {
+  if (!editMode) setEditMode(true);
+  placing = entry;
+  deselect();
+  const ph = document.getElementById('placeHint');
+  const where = entry.place === 'on-sand' ? 'the sand bed' : entry.place === 'on-rock' ? 'a rock surface' : 'a rock or sand surface';
+  ph.textContent = 'Tap ' + where + ' to place ' + entry.name + ' — Esc cancels';
+  ph.style.display = 'block';
+  showPlaceRing(null, false);
+}
+function cancelPlacing() {
+  placing = null;
+  const ph = document.getElementById('placeHint');
+  if (ph) ph.style.display = 'none';
+  if (placeRing) placeRing.visible = false;
+}
+// ray cast the rock/sand surfaces for a seat
+const _ndc = new THREE.Vector2();
+function surfaceHit(cx, cy) {
+  if (!surfaceMeshes.length) return null;
+  _ndc.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(_ndc, camera);
+  const hits = raycaster.intersectObjects(surfaceMeshes, false);
+  for (const h of hits) {
+    if (!h.face) continue;
+    const kind = /rock/i.test(h.object.name) ? 'rock' : 'sand';
+    const n = h.face.normal.clone().applyNormalMatrix(h.object.normalMatrix).normalize();
+    return { p: h.point, n, kind };
+  }
+  return null;
+}
+// ray cast the placed corals/decor for selection
+const _pickSph = new THREE.Sphere();
+function pickPlaced(cx, cy) {
+  _ndc.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(_ndc, camera);
+  const objs = [];
+  for (const it of placed) if (it.kind !== 'fish') objs.push(it.obj);
+  const hits = raycaster.intersectObjects(objs, true);
+  if (hits.length) {
+    let o = hits[0].object;
+    while (o) {
+      const it = placed.find(p => p.obj === o);
+      if (it) return it;
+      o = o.parent;
+    }
+  }
+  // forgiving pick for sparse corals (torch/staghorn branches have gaps): the nearest item
+  // whose collision sphere the ray passes through
+  let best = null, bestT = Infinity;
+  for (const it of placed) {
+    if (it.kind === 'fish') continue;
+    _pickSph.center.copy(it.col.c);
+    _pickSph.radius = it.col.r * 1.15;
+    const hp = raycaster.ray.intersectSphere(_pickSph, _v1);
+    if (hp) {
+      const t = hp.distanceTo(raycaster.ray.origin);
+      if (t < bestT) { bestT = t; best = it; }
+    }
+  }
+  return best;
+}
+// drag a placed item along the surfaces: every pointermove re-seats it on the rock/sand hit
+function dragTo(cx, cy) {
+  if (!dragItem) return;
+  const hit = surfaceHit(cx, cy);
+  if (!hit) return;
+  const entry = CAT_BY_ID[dragItem.sp];
+  if (!seatValid(hit.p, hit.kind, entry)) return;
+  dragItem.obj.position.copy(hit.p).addScaledVector(hit.n, -dragItem.sink);
+  dragItem.q0 = seatQuat(hit.n, dragItem.yaw);
+  applyItemQuat(dragItem);
+  updateItemCollider(dragItem, true);
+  dragMoved = true;
+}
+// ---- catalog Add ----
+async function catalogAdd(id) {
+  const entry = CAT_BY_ID[id];
+  if (!entry) return;
+  if (entry.group === 'fish') {
+    const sp = SPECIES.find(s => s.id === id);
+    await getSpecies(sp);
+    makeFish(sp);
+    rebuildTankList();
+    markDirty();
+  } else {
+    startPlacing(entry);
+  }
+}
+async function placeAtPointer(cx, cy) {
+  const hit = surfaceHit(cx, cy);
+  if (!hit || !seatValid(hit.p, hit.kind, placing)) return false;
+  const sink = 0.003 + rng() * 0.004;
+  const tint = Math.floor(rng() * COLONY_TINTS[placing.id].length);
+  await addPlaced(placing, { p: hit.p, n: hit.n, sink, yaw: rng() * 6.283, tint });
+  cancelPlacing();
+  rebuildTankList();
+  markDirty();
+  return true;
+}
+// ---- save / load / export / import / reset ----
+const SAVE_KEY = 'reef-aquarium-layout-v1';
+function serializeLayout() {
+  return {
+    version: 1,
+    saved: new Date().toISOString(),
+    fishSwim,
+    quality: qualityMode,
+    items: placed.map(it => {
+      if (it.kind === 'fish') {
+        const f = it.f;
+        return { kind: 'fish', sp: it.sp, pos: f.pos.toArray(), quat: f.bq.toArray(),
+          speedMul: f.speedMul, phase: f.phase };
+      }
+      return { kind: it.kind, sp: it.sp, pos: it.obj.position.toArray(),
+        q0: it.q0.toArray(), yaw: it.yaw, scale: it.scale, baseScale: it.baseScale,
+        tint: it.tint, sink: it.sink, sway: it.sway, mixerPhase: it.mixerPhase,
+        matSeed: it.matSeed || 0, skinned: !!it.mixers };
+    }),
+  };
+}
+function markDirty() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = 0; saveLayout(); }, 700);
+}
+function saveLayout() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(serializeLayout()));
+    storageOK = true;
+  } catch (e) { storageOK = false; }
+  updateStorageNote();
+}
+function loadSavedLayout() {
+  try {
+    const s = localStorage.getItem(SAVE_KEY);
+    if (!s) return null;
+    const d = JSON.parse(s);
+    return (d && d.version === 1 && Array.isArray(d.items)) ? d : null;
+  } catch (e) { return null; }
+}
+function exportLayout() {
+  const blob = new Blob([JSON.stringify(serializeLayout(), null, 1)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'reef-aquarium-layout.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function importLayoutText(text) {
+  let d;
+  try { d = JSON.parse(text); } catch (e) { return 'not a valid layout file'; }
+  if (!d || d.version !== 1 || !Array.isArray(d.items)) return 'not a reef aquarium layout file';
+  for (const rec of d.items) {
+    if (!rec || !rec.sp || !CAT_BY_ID[rec.sp]) return 'layout references unknown item "' + (rec && rec.sp) + '"';
+    if (rec.kind === 'fish' && !SPECIES.some(s => s.id === rec.sp)) return 'item "' + rec.sp + '" is not a fish';
+    if (rec.kind !== 'fish' && !Array.isArray(rec.pos)) return 'layout record missing position';
+  }
+  await applyLayout(d);
+  saveLayout();
+  return null;
+}
+async function applyLayout(data) {
+  clearAllPlaced();
+  deselect();
+  cancelPlacing();
+  for (const rec of data.items) {
+    try { await restoreItem(rec); } catch (e) { console.warn('layout item skipped', rec, e); }
+  }
+  fishSwim = data.fishSwim !== false;
+  const cb = document.getElementById('fishSwimCb');
+  if (cb) cb.checked = fishSwim;
+  // aq-pages: the quality option travels with the layout; an unknown/missing value falls back to Auto
+  qualityMode = QUALITY_MODES.includes(data.quality) ? data.quality : 'auto';
+  applyQuality();
+  if (curTab === 'layout') renderTab();
+  defaultItemCount = defaultItemCount || placed.length;
+  rebuildTankList();
+}
+// rebuild one saved record as a live item (fish spawn at the saved spot with their behaviour;
+// corals/decor come back with position, orientation, size, colour morph and sway phase)
+async function restoreItem(rec) {
+  const entry = CAT_BY_ID[rec.sp];
+  if (rec.kind === 'fish') {
+    const sp = SPECIES.find(s => s.id === rec.sp);
+    await getSpecies(sp);
+    const f = makeFish(sp);
+    if (Array.isArray(rec.pos)) f.pos.fromArray(rec.pos);
+    if (Array.isArray(rec.quat)) f.bq.fromArray(rec.quat);
+    if (typeof rec.speedMul === 'number') f.speedMul = rec.speedMul;
+    if (typeof rec.phase === 'number') f.phase = rec.phase;
+    f.vel.set(0, 0, 0);
+    f.anchor.copy(f.pos);
+    f.lod.position.copy(f.pos);
+    f.lod.quaternion.copy(f.bq);
+    return f;
+  }
+  const isDecor = rec.kind === 'decor';
+  let obj, mixers = null, mixerPhase = 0;
+  if (isDecor) obj = await getDecorObject(entry);
+  else if (rec.sp === 'zoanthid') obj = buildMatObject(rec.sp, rec.tint);  // fix 5: flat mat, never the ball
+  else obj = buildCoralObject(rec.sp, rec.tint);   // aq-polish fix 1: no skinned builds any more
+  const it = {
+    uid: uidSeq++, kind: rec.kind, sp: rec.sp, obj,
+    q0: new THREE.Quaternion().fromArray(rec.q0 || [0, 0, 0, 1]),
+    yaw: rec.yaw || 0,
+    scale: typeof rec.scale === 'number' ? rec.scale : 1,
+    baseScale: typeof rec.baseScale === 'number' ? rec.baseScale : (typeof rec.scale === 'number' ? rec.scale : (entry.defaultScale || 1)),
+    tint: rec.tint || 0,
+    sink: typeof rec.sink === 'number' ? rec.sink : 0.004,
+    ownMats: true, mixers, mixerPhase, matSeed: rec.matSeed || 0,
+    sway: isDecor ? null : (rec.sway || { phase: prng() * 6.283, a1: 0.012 + prng() * 0.008, a2: 0.008 + prng() * 0.006, f1: 0.5 + prng() * 0.4, f2: 0.7 + prng() * 0.5 }),
+  };
+  it.baseQ = it.q0.clone();
+  obj.position.fromArray(rec.pos);
+  obj.scale.setScalar(it.scale);
+  applyItemQuat(it);
+  registerPlaced(it);
+  updateItemCollider(it, true);
+  return it;
+}
+function clearAllPlaced() {
+  for (const it of placed.slice()) {
+    if (it.kind === 'fish') {
+      const f = it.f;
+      fishGroups[it.sp].remove(f.lod);
+      for (const [mx] of f.mixers) mx.stopAllAction();
+      const pi = placed.indexOf(it); if (pi >= 0) placed.splice(pi, 1);
+    } else {
+      unregisterPlaced(it);
+    }
+  }
+  fishes.length = 0;
+  setFollow(-1);
+}
+// default seated coral (one original copy per coral species, from the catalog seat).
+// aq-polish fix 1: the seated originals used to be SKINNED clones with bone-driven sway; the
+// selection outline (world bounds of the posed mesh) and the rendered pixels then disagreed —
+// the box floated away from the coral (the old coral-selected shot). They are static bind-pose
+// LODs now, swayed as a whole object like every colony copy: rendered geometry == bounds, so
+// the outline hugs exactly at every position, size and turn.
+function buildSeatedCoral(c) {
+  // aq-polish fix 5: the seated zoanthid is a flat mat too, not a ball of polyps
+  if (c.id === 'zoanthid') {
+    const q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(c.tiltX || 0, c.yaw || 0, 0, 'YXZ'));
+    const it = {
+      uid: uidSeq++, kind: 'coral', sp: c.id,
+      obj: buildMatObject(c.id, 0),
+      q0, yaw: 0, scale: 1, baseScale: 1, tint: 0, sink: 0.006,
+      ownMats: true, mixers: null, mixerPhase: 0,
+      sway: { phase: prng() * 6.283, a1: 0.012 + prng() * 0.008, a2: 0.008 + prng() * 0.006, f1: 0.5 + prng() * 0.4, f2: 0.7 + prng() * 0.5 },
+    };
+    it.baseQ = it.q0.clone();
+    it.obj.position.set(c.pos[0], c.pos[1], c.pos[2]);
+    it.obj.scale.setScalar(1);
+    applyItemQuat(it);
+    registerPlaced(it);
+    updateItemCollider(it, true);
+    return it;
+  }
+  const obj = buildCoralObject(c.id, 0);
+  const it = {
+    uid: uidSeq++, kind: 'coral', sp: c.id, obj,
+    q0: new THREE.Quaternion().setFromEuler(new THREE.Euler(c.tiltX || 0, c.yaw || 0, 0, 'YXZ')),
+    yaw: 0, scale: 1, baseScale: 1, tint: 0, sink: c.sink || 0,
+    ownMats: true, mixers: null, mixerPhase: 0,
+    sway: { phase: prng() * 6.283, a1: 0.012 + prng() * 0.008, a2: 0.008 + prng() * 0.006, f1: 0.5 + prng() * 0.4, f2: 0.7 + prng() * 0.5 },
+  };
+  it.baseQ = it.q0.clone();
+  const y = c.pos[1] === null ? sandH(c.pos[0], c.pos[2]) - (c.sink || 0) : c.pos[1];
+  obj.position.set(c.pos[0], y, c.pos[2]);
+  obj.scale.setScalar(1);
+  applyItemQuat(it);
+  registerPlaced(it);
+  updateItemCollider(it, false);
+  return it;
+}
+// default colony copy (the aq-fill colony build, generalised; keeps the exact prng sequence)
+function buildColonyItem(c) {
+  // aq-polish fix 5: zoanthid colonies are flat mats; every other species keeps the colony build
+  const obj = c.sp === 'zoanthid' ? buildMatObject(c.sp, c.tint) : buildCoralObject(c.sp, c.tint);
+  const it = {
+    uid: uidSeq++, kind: 'coral', sp: c.sp, obj,
+    q0: seatQuat(c.n, c.yaw), yaw: c.yaw, scale: c.scale, baseScale: c.scale,
+    tint: c.tint, sink: c.sink, ownMats: true, mixers: null, mixerPhase: 0,
+    sway: { phase: c.phase, a1: 0.012 + prng() * 0.008, a2: 0.008 + prng() * 0.006, f1: 0.5 + prng() * 0.4, f2: 0.7 + prng() * 0.5 },
+    matSeed: c.seed || 0,
+  };
+  it.baseQ = it.q0.clone();
+  obj.position.copy(c.p).addScaledVector(c.n, -c.sink);
+  obj.scale.setScalar(c.scale);
+  applyItemQuat(it);
+  registerPlaced(it);
+  updateItemCollider(it, true);
+  return it;
+}
+// rebuild the default tank: the same seeded sequence the first load uses, so "Reset to default
+// tank" reproduces the shipped aquarium exactly (8 seated corals + COLONY_RULES colonies + fish counts)
+async function buildDefaultLayout() {
+  rng = mulberry32(20261213);
+  prng = mulberry32(90261214);
+  for (const c of CORALS) buildSeatedCoral(c);
+  const seats = rockMesh ? genCandidates(rockMesh) : [];
+  if (window.__aq) window.__aq._seats = seats.map(c => ({ p: c.p.toArray().map(v => +v.toFixed(3)), n: c.n.toArray().map(v => +v.toFixed(2)), k: c.kind }));
+  const colonies = placeColonies(seats);
+  for (const c of colonies) buildColonyItem(c);
+  for (const sp of SPECIES) {
+    await getSpecies(sp);
+    for (let i = 0; i < sp.count; i++) makeFish(sp);
+  }
+  resetFX();
+  defaultItemCount = placed.length;
+}
+function resetToDefault() {
+  clearAllPlaced();
+  deselect();
+  cancelPlacing();
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  buildDefaultLayout().then(() => { rebuildTankList(); });
+}
+// ---- panel: three tabs (Catalog / In the tank / Layout); on phones the panel is a bottom drawer ----
+function updateHint() {
+  const t = document.getElementById('hintText');
+  if (t) t.textContent = editMode
+    ? 'edit mode — tap a coral to select · drag to move · shift+wheel to turn · Delete removes'
+    : 'drag orbit · wheel zoom · click a fish to follow';
+}
+function updateStorageNote() {
+  const n = document.getElementById('storageNote');
+  if (!n) return;
+  n.textContent = storageOK
+    ? 'The layout saves automatically in this browser.'
+    : 'Browser storage is blocked — the layout cannot autosave here (Export still works).';
+}
+function renderTab() {
+  const body = document.getElementById('panelBody');
+  if (curTab === 'catalog') renderCatalog(body);
+  else if (curTab === 'tank') renderTank(body);
+  else renderLayoutTab(body);
+}
+function rebuildTankList() { if (curTab === 'tank') renderTank(document.getElementById('panelBody')); }
+function renderCatalog(body) {
+  let html = '';
+  for (const [g, title] of [['fish', 'Fish'], ['coral', 'Corals'], ['decor', 'Rock & decor']]) {
+    const items = CATALOG.items.filter(e => e.group === g);
+    if (!items.length) continue;
+    html += '<div class="catGroup">' + title + '</div>';
+    for (const e of items) {
+      const cm = Math.round(e.size.len * 100);
+      const sub = e.group === 'fish' ? 'swims · ' + cm + ' cm'
+        : (e.place === 'on-sand' ? 'on sand' : e.place === 'on-rock' ? 'on rock' : 'rock or sand') + ' · ' + cm + ' cm';
+      html += '<div class="catRow"><img src="' + e.thumb + '" alt="' + e.name + '">' +
+        '<span class="nm">' + e.name + '<small>' + sub + '</small></span>' +
+        '<button data-add="' + e.id + '">Add</button></div>';
+    }
+  }
+  body.innerHTML = html;
+  body.querySelectorAll('[data-add]').forEach(bt => bt.addEventListener('click', () => catalogAdd(bt.dataset.add)));
+}
+function renderTank(body) {
+  let html = '';
+  for (const e of CATALOG.items) {
+    const its = placed.filter(it => it.sp === e.id);
+    if (!its.length) continue;
+    html += '<div class="catGroup">' + e.name + ' <span class="cnt">&times;' + its.length + '</span></div>';
+    if (e.group === 'fish') {
+      html += '<div class="tkRow"><label style="flex:1"><input type="checkbox"' + (fishGroups[e.id].visible ? ' checked' : '') +
+        ' data-vis-sp="' + e.id + '"> show species</label><button data-follow="' + e.id + '">follow</button></div>';
+    } else {
+      html += '<div class="tkRow"><label style="flex:1"><input type="checkbox"' +
+        ((colonyGroups[e.id] || []).length ? (colonyGroups[e.id][0].visible ? ' checked' : '') : ' checked') +
+        ' data-vis-cor="' + e.id + '"> show all</label></div>';
+    }
+    its.forEach((it, i) => {
+      const rm = it.kind === 'fish'
+        ? '<button data-rmf="' + it.uid + '" class="rm" title="remove this one">&times;</button>'
+        : '<button data-sel="' + it.uid + '" title="select (edit mode)">&#9995;</button>' +
+          '<button data-rm="' + it.uid + '" class="rm" title="remove this one">&times;</button>';
+      html += '<div class="tkRow"><span class="idx">' + (i + 1) + '</span><span class="nm">' +
+        (it.kind === 'decor' ? e.name + ' (decor)' : e.name) + '</span>' + rm + '</div>';
+    });
+  }
+  if (!placed.length) html = '<div class="tkRow" style="padding:8px 0">The tank is empty — add items from the Catalog tab.</div>';
+  body.innerHTML = html;
+  body.querySelectorAll('[data-vis-sp]').forEach(cb => cb.addEventListener('change', () => { fishGroups[cb.dataset.visSp].visible = cb.checked; }));
+  body.querySelectorAll('[data-vis-cor]').forEach(cb => cb.addEventListener('change', () => {
+    for (const o of (colonyGroups[cb.dataset.visCor] || [])) o.visible = cb.checked;
+  }));
+  body.querySelectorAll('[data-follow]').forEach(bt => bt.addEventListener('click', () => {
+    setFollow(fishes.findIndex(f => f.sp.id === bt.dataset.follow));
+  }));
+  body.querySelectorAll('[data-rmf]').forEach(bt => bt.addEventListener('click', () => {
+    const it = placed.find(p => p.uid === Number(bt.dataset.rmf));
+    if (it) removeFishItem(it);
+  }));
+  body.querySelectorAll('[data-rm]').forEach(bt => bt.addEventListener('click', () => {
+    const it = placed.find(p => p.uid === Number(bt.dataset.rm));
+    if (it) removePlacedItem(it);
+  }));
+  body.querySelectorAll('[data-sel]').forEach(bt => bt.addEventListener('click', () => {
+    const it = placed.find(p => p.uid === Number(bt.dataset.sel));
+    if (!it) return;
+    if (!editMode) setEditMode(true);
+    selectItem(it);
+  }));
+}
+function renderLayoutTab(body) {
+  body.innerHTML =
+    '<div class="layRow"><label><input type="checkbox" id="edToggle"' + (editMode ? ' checked' : '') + '> Edit coral layout</label></div>' +
+    '<div class="layRow"><label><input type="checkbox" id="fishSwimCb"' + (fishSwim ? ' checked' : '') + '> Fish keep swimming</label></div>' +
+    '<div class="layRow"><span style="font-size:12px;color:#9fb2c6;width:52px;flex:none">Quality</span>' +
+      '<span style="display:flex;gap:6px;flex:1">' +
+      QUALITY_MODES.map(q => '<button data-q="' + q + '"' + (qualityMode === q ? ' class="on"' : '') + '>' +
+        q[0].toUpperCase() + q.slice(1) + '</button>').join('') +
+      '</span></div>' +
+    '<div id="fpsWarn"></div>' +
+    '<div class="layBtns"><button id="btnReset">Reset to default tank</button><button id="btnExport">Export layout</button><button id="btnImport">Import layout</button><button id="btnViewAll">View all</button></div>' +
+    '<div class="cnt" id="storageNote" style="padding:4px 0"></div>';
+  document.getElementById('edToggle').addEventListener('change', e => setEditMode(e.target.checked));
+  document.getElementById('fishSwimCb').addEventListener('change', e => { fishSwim = e.target.checked; markDirty(); });
+  body.querySelectorAll('[data-q]').forEach(bt => bt.addEventListener('click', () => setQualityMode(bt.dataset.q)));
+  document.getElementById('btnReset').addEventListener('click', resetToDefault);
+  document.getElementById('btnExport').addEventListener('click', exportLayout);
+  document.getElementById('btnImport').addEventListener('click', () => document.getElementById('importFile').click());
+  document.getElementById('btnViewAll').addEventListener('click', () => {
+    setFollow(-1);
+    frameTank();
+  });
+  updateStorageNote();
+}
+function buildEditorPanel() {
+  document.querySelectorAll('#tabs button').forEach(bt => bt.addEventListener('click', () => {
+    // aq-polish fix 3: on phones the collapsed drawer is a tabs-only bar — tapping a tab opens
+    // the drawer on that tab; tapping the already-open tab collapses it again
+    if (isPhone()) {
+      if (panel.classList.contains('closed')) toggleDrawer(false);
+      else if (curTab === bt.dataset.tab) { toggleDrawer(true); return; }
+    }
+    curTab = bt.dataset.tab;
+    document.querySelectorAll('#tabs button').forEach(b2 => b2.classList.toggle('on', b2 === bt));
+    renderTab();
+  }));
+  renderTab();
+  if (window.innerWidth <= 700) panel.classList.add('closed');
+}
+// selection toolbar + import file input (wired once)
+function wireEditorChrome() {
+  document.getElementById('selRot').addEventListener('input', e => selRotate(Number(e.target.value)));
+  document.getElementById('selSize').addEventListener('input', e => {
+    document.getElementById('selSizeV').textContent = e.target.value + '%';
+    selScalePct(Number(e.target.value));
+  });
+  document.getElementById('selDel').addEventListener('click', selDelete);
+  document.getElementById('selDone').addEventListener('click', deselect);
+  document.getElementById('importFile').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    const err = await importLayoutText(text);
+    if (err) {
+      const el = document.getElementById('err');
+      el.textContent = 'Import: ' + err;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 4000);
+    }
+  });
+}
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 1.19, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.enablePan = false;
+controls.minDistance = 0.24;
+controls.maxDistance = 3.2;
+controls.minPolarAngle = 0.08;
+// tank-fix1: the start view is straight-on (pitch 0), so the horizon polar angle must be
+// reachable; 1.50 rad used to clamp the eye 4 deg above level.
+controls.maxPolarAngle = Math.PI / 2;
+// editor round (phone): two fingers orbit + dolly (the default two-finger pan is disabled anyway)
+controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
+
+function setCam(yaw, pitch, dist) {
+  camera.position.set(
+    Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)
+  ).multiplyScalar(dist).add(controls.target);
+  camera.lookAt(controls.target);
+}
+// ---- aq-polish fix 2/3: the bottom dock (selection toolbar over the hint bar) never overlaps
+// the phone drawer, and the phone start view frames the whole tank above the drawer ----
+function isPhone() { return window.innerWidth <= 700; }
+function drawerH() {
+  const p = document.getElementById('panel');
+  return p.classList.contains('closed') ? 46 : p.getBoundingClientRect().height;
+}
+function layoutDock() {
+  const dock = document.getElementById('dock');
+  if (!dock) return;
+  dock.style.bottom = (isPhone() ? Math.round(drawerH() + 10) : 12) + 'px';
+}
+function toggleDrawer(forceClosed) {
+  const p = document.getElementById('panel');
+  p.classList.toggle('closed', forceClosed === undefined ? !p.classList.contains('closed') : forceClosed);
+  layoutDock();
+  // the drawer slides on a transition: settle the dock and re-frame once it stops
+  setTimeout(() => { layoutDock(); if (isPhone()) frameTank(); }, 260);
+}
+function visibleBandH() {
+  return isPhone() ? Math.max(240, window.innerHeight - drawerH()) : window.innerHeight;
+}
+// the whole tank (glass box + LED bars) fits the band above the drawer, centred in it;
+// desktop keeps the shipped straight-on start view. Phones get a wider fov: a portrait
+// frame has to sit far back to fit the tank's width, and at that distance the fog would
+// wash the tank out — the wider lens keeps the same fog ratio the old phone shots had.
+function frameTank() {
+  if (!isPhone()) {
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+    controls.target.set(0, 1.24, 0);
+    setCam(0, 0, 1.324);
+    return;
+  }
+  camera.fov = 75;
+  camera.updateProjectionMatrix();
+  controls.maxDistance = 4.6;
+  const W = window.innerWidth, H = window.innerHeight;
+  const visH = visibleBandH();
+  const tanV = Math.tan(camera.fov * Math.PI / 360);
+  const K = (H / 2) / tanV;          // px per metre at depth 1
+  const HALF_Z = 0.307;              // glass half-depth: the near face is what magnifies
+  // width: the near face (depth d - HALF_Z) sets the projected width; aim for 95 % of the screen
+  let d = clamp(HALF_Z + 0.762 * K / (0.475 * W), controls.minDistance + HALF_Z, controls.maxDistance);
+  // aq-pages: the phone start view crops the stand — the tank strip's bottom is anchored 8 px
+  // above the band bottom (the collapsed tab bar) at the near face's depth, so the cabinet falls
+  // behind the bar; d grows until the whole strip (top corner at the far face) fits the band
+  for (let i = 0; i < 24; i++) {
+    const t = 0.906 - (H / 2 - (visH - 8)) * (d - HALF_Z) / K;
+    if (H / 2 - (1.560 - t) * K / (d + HALF_Z) >= 8 || d >= controls.maxDistance) break;
+    d = Math.min(controls.maxDistance, d * 1.04);
+  }
+  const ty = 0.906 - (H / 2 - (visH - 8)) * (d - HALF_Z) / K;
+  controls.target.set(0, ty, 0);
+  setCam(0, 0, d);
+}
+function clampEye() {
+  const p = camera.position;
+  const inOuter = Math.abs(p.x) < 0.762 && Math.abs(p.z) < 0.307 && p.y > 0.906 && p.y < 1.524;
+  if (inOuter) {
+    p.x = clamp(p.x, -0.736, 0.736);
+    p.z = clamp(p.z, -0.281, 0.281);
+    p.y = clamp(p.y, 0.96, 1.50);
+  }
+  p.y = Math.max(p.y, 0.05);
+}
+function setFollow(i) {
+  followIdx = (i >= 0 && i < fishes.length) ? i : -1;
+  document.querySelectorAll('[data-follow]').forEach(bt =>
+    bt.classList.toggle('on', fishes[followIdx] && bt.dataset.follow === fishes[followIdx].sp.id));
+}
+
+const raycaster = new THREE.Raycaster();
+let downT = 0, downX = 0, downY = 0;
+// editor round: one set of pointer handlers serves both modes — normal mode keeps the
+// click-a-fish-to-follow behaviour; edit mode adds tap-to-place, tap-to-select and drag-to-move
+// (the orbit controls are switched off for the gesture that moves a coral, two fingers keep
+// orbiting/zooming the view).
+canvas.addEventListener('pointerdown', e => {
+  downT = performance.now(); downX = e.clientX; downY = e.clientY; dragMoved = false;
+  if (!editMode || placing) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const it = pickPlaced(e.clientX, e.clientY);
+  if (it) {
+    selectItem(it);
+    dragItem = it;
+    controls.enabled = false;
+  }
+});
+canvas.addEventListener('pointermove', e => {
+  if (editMode && placing) {
+    const hit = surfaceHit(e.clientX, e.clientY);
+    showPlaceRing(hit, !!(hit && seatValid(hit.p, hit.kind, placing)));
+  }
+  if (dragItem) dragTo(e.clientX, e.clientY);
+});
+canvas.addEventListener('pointerup', e => {
+  if (dragItem) {
+    dragItem = null;
+    controls.enabled = true;
+    if (dragMoved) markDirty();
+    return;
+  }
+  if (performance.now() - downT > 500 || Math.hypot(e.clientX - downX, e.clientY - downY) > 8) return;
+  if (editMode) {
+    if (placing) { placeAtPointer(e.clientX, e.clientY); return; }
+    const it = pickPlaced(e.clientX, e.clientY);
+    if (it) selectItem(it); else deselect();
+    return;
+  }
+  const ndc = new THREE.Vector2(e.clientX / window.innerWidth * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects(Object.values(fishGroups), true);
+  if (hits.length) {
+    let o = hits[0].object;
+    while (o && o.userData.fishIdx === undefined) o = o.parent;
+    if (o) { setFollow(o.userData.fishIdx); return; }
+  }
+  setFollow(-1);
+});
+// shift/alt + wheel turns the selected coral (the slider turns it too)
+window.addEventListener('wheel', e => {
+  if (!editMode || !selected || e.target !== canvas) return;
+  if (!(e.shiftKey || e.altKey)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const deg = (selected.yaw * 180 / Math.PI + e.deltaY * 0.15) % 360;
+  selRotate((deg + 360) % 360);
+  showSelBar();
+}, { capture: true, passive: false });
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (placing) { cancelPlacing(); return; }
+    if (selected) { deselect(); return; }
+    setFollow(-1);
+    return;
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selected) {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    e.preventDefault();
+    selDelete();
+  }
+});
+
+const panel = document.getElementById('panel');
+document.getElementById('panelHead').addEventListener('click', () => toggleDrawer());
+// editor round: buildPanel is replaced by buildEditorPanel (Catalog / In the tank / Layout tabs)
+document.getElementById('viewAll').addEventListener('click', () => {
+  setFollow(-1);
+  frameTank();
+});
+
+function applySize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(Math.max(2, Math.floor(w * renderScale)), Math.max(2, Math.floor(h * renderScale)), false);
+}
+// aq-pages: apply the quality option (render scale + device pixel ratio); Auto hands the ladder
+// back to qualityTick, clamped to the rungs at or above 70 % there.
+function applyQuality() {
+  if (qualityMode === 'high') { adapt = false; renderScale = 1; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); }
+  else if (qualityMode === 'low') { adapt = false; renderScale = 0.6; renderer.setPixelRatio(1); }
+  else { adapt = true; renderer.setPixelRatio(1); if (renderScale < 0.75) renderScale = 0.75; }
+  applySize();
+}
+function setQualityMode(q) {
+  qualityMode = QUALITY_MODES.includes(q) ? q : 'auto';
+  applyQuality();
+  markDirty();
+  if (curTab === 'layout') renderTab();
+}
+window.addEventListener('resize', () => { applySize(); layoutDock(); if (isPhone()) frameTank(); });
+
+let simT = 0, acc = 0, paused = false, perfT = 0, frames = 0;
+let renderScale = 1, adapt = true, transOff = false, lowCount = 0, lastQual = 0, lastAmbient = 0;
+// aq-pages: the Layout-tab quality option. Auto keeps the adaptive ladder but never below a 0.75
+// rung (>= 70 % render scale); High renders at 100 % with device pixel ratio up to 2; Low at 60 %.
+let qualityMode = 'auto';
+const QUALITY_MODES = ['auto', 'high', 'low'];
+const frameMs = [];
+const STEP = 1 / 60;
+
+function stepSim(dt) {
+  simT += dt;
+  U.uTime.value = simT;
+  stepFX(dt, simT);
+  // editor round: the "Fish keep swimming" toggle pauses the fish (positions and swim clips)
+  if (fishSwim) for (const f of fishes) stepFish(f, dt, simT);
+  if (simT - lastAmbient > 4.5 + rng() * 3) {
+    lastAmbient = simT;
+    addRing((rng() - 0.5) * 1.3, (rng() - 0.5) * 0.5, 0.35, simT);
+  }
+}
+
+function qualityTick(now) {
+  if (frameMs.length < 30) return;
+  const avg = frameMs.reduce((a, b) => a + b, 0) / frameMs.length;
+  if (adapt) {
+    // aq-pages: Auto keeps the adaptive ladder but never below 70 % render scale — the two
+    // rungs at or above 0.7 are all it may step between
+    const LADDER = [0.75, 1];
+    let li = LADDER.indexOf(renderScale);
+    if (li < 0) li = LADDER.length - 1;
+    if (avg > 33 && li > 0) { li--; renderScale = LADDER[li]; applySize(); }
+    else if (avg < 17 && li < LADDER.length - 1) { li++; renderScale = LADDER[li]; applySize(); }
+  }
+  const fps = 1000 / Math.max(avg, 0.01);
+  if (fps < 30) lowCount++; else lowCount = 0;
+  if (lowCount >= 2 && !transOff && !transForced) {
+    transOff = true;
+    for (const m of finMats) { m.transmission = 0; m.transparent = true; m.opacity = 0.62; m.needsUpdate = true; }
+  }
+  // editor round: warn in the panel when the item count has pushed the frame rate under 30 fps
+  const warnEl = document.getElementById('fpsWarn');
+  if (warnEl) {
+    if (placed.length > defaultItemCount && fps < 30) {
+      warnEl.style.display = 'block';
+      warnEl.textContent = placed.length + ' items in the tank — frame rate is below 30 fps. ' +
+        'Remove some items or reset the layout.';
+    } else {
+      warnEl.style.display = 'none';
+    }
+  }
+}
+
+let prevNow = performance.now();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dtReal = Math.min(0.1, (now - prevNow) / 1000);
+  prevNow = now;
+  perfT = now / 1000;
+  if (!paused) {
+    acc += dtReal;
+    let n = 0;
+    while (acc >= STEP && n < 8) { stepSim(STEP); acc -= STEP; n++; }
+    if (n === 8) acc = 0;
+  }
+  const mdt = paused ? 0 : dtReal;
+  // editor round: fish visuals freeze with the "Fish keep swimming" toggle; sway mixers and the
+  // selection outline now walk the unified placed registry instead of coralObjs/colonyObjs
+  if (fishSwim) for (const f of fishes) { orientFish(f, mdt || STEP); applyFishVisuals(f, mdt); }
+  for (const it of placed) if (it.mixers) for (const mx of it.mixers) mx.update(mdt);
+  if (mdt > 0) applyColonySway(simT);
+  if (editMode && selected) { updateSelBox(); updateSelRect(); }
+  if (followIdx >= 0 && fishes[followIdx]) {
+    const f = fishes[followIdx];
+    _v1.copy(f.pos).sub(controls.target).multiplyScalar(Math.min(1, (mdt || STEP) * 4));
+    controls.target.add(_v1);
+    camera.position.add(_v1);
+  }
+  controls.update();
+  clampEye();
+  drawFX();
+  renderer.render(scene, camera);
+  renderOverlay();
+  frames++;
+  window.__aq._frames = frames;
+  frameMs.push(dtReal * 1000);
+  if (frameMs.length > 60) frameMs.shift();
+  if (now - lastQual > 500) { lastQual = now; qualityTick(now); }
+}
+
+// aq-fill: colony sway — one small whole-object oscillation per copy (the copies are static
+// bind-pose geometry, so bone animation is not worth its cost at 28 extra copies). Editor round:
+// every placed coral/decor with sway params (colonies + editor-added corals) oscillates this way;
+// the seated originals keep their bone-driven sway clip instead.
+function applyColonySway(t) {
+  for (const it of placed) {
+    if (it.kind === 'fish' || !it.sway) continue;
+    _qc.setFromAxisAngle(_xA, Math.sin(t * it.sway.f1 + it.sway.phase) * it.sway.a1);
+    it.obj.quaternion.copy(it.baseQ).multiply(_qc);
+    _qc.setFromAxisAngle(_zA, Math.sin(t * it.sway.f2 + it.sway.phase * 1.7) * it.sway.a2);
+    it.obj.quaternion.multiply(_qc);
+  }
+}
+
+function setTime(t) {
+  paused = true;
+  rng = mulberry32(20261213);
+  resetFX();
+  for (const f of fishes) resetFish(f);
+  simT = 0; acc = 0; lastAmbient = 0;
+  const steps = Math.max(0, Math.round(t * 60));
+  for (let i = 0; i < steps; i++) stepSim(STEP);
+  for (const f of fishes) for (const [mx, act] of f.mixers) {
+    if (act.getClip()) act.time = (simT + f.phase) % act.getClip().duration;
+  }
+  for (const it of placed) if (it.mixers) for (const mx of it.mixers) mx.setTime(simT + (it.mixerPhase || 0));
+  // aq-polish: orientation follows the stepped sim at t (the pitch audit and the stills read it)
+  if (fishSwim) for (const f of fishes) orientFish(f, STEP);
+  U.uTime.value = simT;
+  applyColonySway(simT);
+  drawFX();
+  renderer.render(scene, camera);
+  renderOverlay();
+}
+
+window.__aq = {
+  ready: false, error: null, _frames: 0,
+  stats: () => {
+    const avg = frameMs.length ? frameMs.reduce((a, b) => a + b, 0) / frameMs.length : 0;
+    const sorted = [...frameMs].sort((a, b) => a - b);
+    return {
+      fps: avg > 0 ? +(1000 / avg).toFixed(1) : 0, avgMs: +avg.toFixed(2),
+      p95Ms: sorted.length ? +sorted[Math.floor(sorted.length * 0.95)].toFixed(2) : 0,
+      renderScale, transOff, fish: fishes.length, corals: CORALS.length,
+      colonies: placed.filter(it => it.kind !== 'fish').length, items: placed.length,
+      tris: renderer.info.render.triangles, calls: renderer.info.render.calls,
+    };
+  },
+  state: () => ({
+    simT: +simT.toFixed(3), follow: followIdx >= 0 && fishes[followIdx] ? fishes[followIdx].sp.id : null,
+    items: Object.fromEntries(Object.entries(fishGroups).map(([k, g]) => [k, g.visible])
+      .concat(Object.entries(colonyGroups).map(([k, v]) => [k, v.length ? v[0].visible : true]))),
+    cam: { pos: camera.position.toArray().map(v => +v.toFixed(3)), target: controls.target.toArray().map(v => +v.toFixed(3)) },
+  }),
+  setTime,
+  setCam,
+  setTarget: (x, y, z) => { controls.target.set(x, y, z); },
+  follow: (i) => setFollow(typeof i === 'string' ? fishes.findIndex(f => f.sp.id === i) : i),
+  unfollow: () => setFollow(-1),
+  screenOf: (i) => {
+    const f = fishes[i];
+    if (!f) return null;
+    const v = f.pos.clone().project(camera);
+    return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, visible: v.z < 1 };
+  },
+  // editor round: project any world point to screen pixels (the scripted test aims taps at seats)
+  screenOfPoint: (x, y, z) => {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight, visible: v.z < 1 };
+  },
+  fishInfo: () => fishes.map(f => ({ id: f.sp.id, pos: f.pos.toArray().map(v => +v.toFixed(4)), speed: +f.vel.length().toFixed(4), dipping: !!f.dipping })),
+  colonyInfo: () => placed.filter(it => it.kind !== 'fish').map(it => ({ sp: it.sp, pos: it.obj.position.toArray().map(v => +v.toFixed(3)), scale: +it.obj.scale.x.toFixed(2) })),
+  colliderInfo: () => colonySpheres.map(s => ({ c: s.c.toArray().map(v => +v.toFixed(4)), r: +s.r.toFixed(4) })),
+  lockScale: (s) => { adapt = false; renderScale = clamp(s, 0.22, 1); applySize(); },
+  setAdapt: (on) => { adapt = !!on; },
+  // tank-fix1: force the fin transmission back on (and stop the <30 fps fallback from
+  // switching it off again) for full-quality stills; off restores the fallback state.
+  finTrans: (on) => {
+    transForced = true; transOff = !on;
+    finMats.forEach((m, i) => {
+      if (on) { m.transmission = finTransOrig[i]; m.transparent = false; m.opacity = 1; }
+      else { m.transmission = 0; m.transparent = true; m.opacity = 0.62; }
+      m.needsUpdate = true;
+    });
+  },
+  pause: (on) => { paused = !!on; },
+  draw: () => { renderer.render(scene, camera); renderOverlay(); },
+  // editor round: hooks for the scripted test and the editor shots
+  editor: {
+    state: () => ({
+      editMode, placing: placing ? placing.id : null, selected: selected ? selected.uid : null,
+      selectedSp: selected ? selected.sp : null, fishSwim, tab: curTab,
+      items: placed.length, defaultItemCount, storageOK, dragItem: !!dragItem,
+      quality: qualityMode, renderScale, pixelRatio: renderer.getPixelRatio(),
+    }),
+    setTab: (t) => {
+      curTab = t;
+      document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+      renderTab();
+    },
+    setEdit: (on) => setEditMode(on),
+    add: (id) => catalogAdd(id),
+    place: (cx, cy) => placeAtPointer(cx, cy),
+    pick: (cx, cy) => { const it = pickPlaced(cx, cy); if (it) selectItem(it); return !!it; },
+    drag: (cx, cy) => { if (dragItem) dragTo(cx, cy); },
+    dragStart: (it) => { dragItem = it || null; },
+    select: (uid) => { const it = placed.find(p => p.uid === uid); if (it) selectItem(it); return !!it; },
+    deselect: () => deselect(),
+    setVis: (uid, on) => { const it = placed.find(p => p.uid === uid); if (it) it.obj.visible = !!on; return !!it; },
+    rotate: (deg) => selRotate(deg),
+    scale: (pct) => selScalePct(pct),
+    remove: (uid) => {
+      const it = placed.find(p => p.uid === uid);
+      if (!it) return false;
+      if (it.kind === 'fish') removeFishItem(it); else removePlacedItem(it);
+      return true;
+    },
+    itemInfo: () => placed.map(it => it.kind === 'fish'
+      ? { uid: it.uid, kind: 'fish', sp: it.sp, pos: it.f.pos.toArray().map(v => +v.toFixed(3)) }
+      : { uid: it.uid, kind: it.kind, sp: it.sp, pos: it.obj.position.toArray().map(v => +v.toFixed(3)),
+          yaw: +it.yaw.toFixed(3), scale: +it.scale.toFixed(3), tint: it.tint }),
+    reset: () => resetToDefault(),
+    layout: () => serializeLayout(),
+    exportText: () => JSON.stringify(serializeLayout()),
+    importText: (t) => importLayoutText(t),
+    saveNow: () => saveLayout(),
+    // aq-pages: quality option hooks (the Layout-tab buttons drive the same functions)
+    quality: () => qualityMode,
+    setQuality: (q) => { setQualityMode(q); return qualityMode; },
+    // aq-pages: flat-colour silhouette pass for the pixel outline check — hide everything but
+    // the selected item's visible level and swap its materials for flat magenta (test hook)
+    flatOn: (uid) => {
+      const it = placed.find(p => p.uid === uid);
+      if (!it || !selected || selected.uid !== uid) return false;
+      flatState.mats = [];
+      const keep = new Set();
+      for (let p = itemVisibleLevel(it); p; p = p.parent) keep.add(p);
+      flatState.children = scene.children.map(ch => [ch, ch.visible]);
+      for (const ch of scene.children) ch.visible = keep.has(ch);
+      itemVisibleLevel(it).traverse(m => {
+        if (m.isMesh) { flatState.mats.push([m, m.material]); m.material = new THREE.MeshBasicMaterial({ color: 0xff00ff, fog: false }); }
+      });
+      flatState.fog = scene.fog; flatState.bg = scene.background;
+      scene.fog = null;
+      scene.background = new THREE.Color(0x000000);
+      if (selBox) selBox.visible = false;
+      if (selRect) selRect.visible = false;
+      return true;
+    },
+    flatOff: () => {
+      if (!flatState.mats.length && !flatState.children.length) return false;
+      for (const [m, orig] of flatState.mats) { if (m.material !== orig && m.material.dispose) m.material.dispose(); m.material = orig; }
+      for (const [ch, v] of flatState.children) ch.visible = v;
+      scene.fog = flatState.fog; scene.background = flatState.bg;
+      if (selBox) selBox.visible = true;
+      if (selRect && selected) selRect.visible = true;
+      flatState.mats = []; flatState.children = []; flatState.fog = null; flatState.bg = null;
+      return true;
+    },
+    fishSwim: (on) => { fishSwim = !!on; const cb = document.getElementById('fishSwimCb'); if (cb) cb.checked = fishSwim; },
+    setCamTargetSeat: (uid) => {
+      const it = placed.find(p => p.uid === uid);
+      if (!it) return null;
+      return it.obj.position.toArray().map(v => +v.toFixed(3));
+    },
+    debugHit: (cx, cy) => {
+      const hit = surfaceHit(cx, cy);
+      return hit ? { p: hit.p.toArray().map(v => +v.toFixed(3)), n: hit.n.toArray().map(v => +v.toFixed(2)), kind: hit.kind,
+        valid: placing ? seatValid(hit.p, hit.kind, placing) : null } : null;
+    },
+    debugPick: (cx, cy) => { const it = pickPlaced(cx, cy); return it ? it.uid : null; },
+    // aq-pages: per-mesh world boxes + visibility of the selected item's visible level — the
+    // pixel outline check compares the outline box against the drawn silhouette, so the bounds
+    // source has to be auditable (hidden meshes inside the level would widen the box)
+    meshInfo: (uid) => {
+      const it = placed.find(p => p.uid === uid);
+      if (!it) return null;
+      const lv = itemVisibleLevel(it);
+      lv.updateMatrixWorld(true);
+      const out = [];
+      lv.traverse(o => {
+        if (!o.isMesh) return;
+        const bb = new THREE.Box3().setFromObject(o, true);
+        out.push({ name: o.name || o.type, visible: o.visible,
+          box: bb.isEmpty() ? null : [bb.min.toArray().map(v => +v.toFixed(4)), bb.max.toArray().map(v => +v.toFixed(4))] });
+      });
+      return { level: lv.name || lv.type, meshes: out };
+    },
+    seatOk: (cx, cy, place) => {
+      const hit = surfaceHit(cx, cy);
+      return hit ? { ok: seatValid(hit.p, hit.kind, { place: place || 'any' }), kind: hit.kind,
+        p: hit.p.toArray().map(v => +v.toFixed(3)) } : null;
+    },
+    dbgCam: () => ({ pos: camera.position.toArray(), quat: camera.quaternion.toArray(),
+      mwi: camera.matrixWorldInverse.elements.map(v => +v.toFixed(3)) }),
+    // aq-polish: selection outline vs the selected item's world bounds (the outline test step)
+    selDebug: () => {
+      if (!selected || !selBox) return null;
+      const pos = selBox.geometry.getAttribute('position');
+      const bb = new THREE.Box3();
+      for (let i = 0; i < pos.count; i++) bb.expandByPoint(_v1.fromBufferAttribute(pos, i));
+      const ib = itemWorldBox(selected, new THREE.Box3());
+      const c = b => b.isEmpty() ? null : b.getCenter(new THREE.Vector3()).toArray().map(v => +v.toFixed(4));
+      const s = b => b.isEmpty() ? null : b.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(4));
+      const posA = selBox.geometry.getAttribute('position');
+      const corners = [];
+      for (let i = 0; i < posA.count; i++) {
+        const p = window.__aq.screenOfPoint(posA.getX(i), posA.getY(i), posA.getZ(i));
+        corners.push([Math.round(p.x), Math.round(p.y)]);
+      }
+      return { boxC: c(bb), boxS: s(bb), itemC: c(ib), itemS: s(ib), corners,
+        itemPos: selected.obj.position.toArray().map(v => +v.toFixed(3)) };
+    },
+    // aq-polish: triangles drawn per species (the mat budget check) and the copperband's
+    // distance to its peck target (why the peck fires or never fires)
+    trisBySpecies: () => {
+      const out = {};
+      const trisOf = o => { let t = 0; o.traverse(m => { if (m.isMesh && m.geometry && m.geometry.getIndex()) t += m.geometry.getIndex().count / 3; }); return t; };
+      for (const it of placed) {
+        if (it.kind === 'fish') continue;
+        out[it.sp] = (out[it.sp] || 0) + trisOf(itemVisibleLevel(it));
+      }
+      for (const f of fishes) out['fish:' + f.sp.id] = (out['fish:' + f.sp.id] || 0) + trisOf(itemVisibleLevel({ obj: f.lod }));
+      const skip = new Set([...placed.map(it => it.obj), ...Object.values(fishGroups)]);
+      let tank = 0;
+      for (const ch of scene.children) if (!skip.has(ch)) tank += trisOf(ch);
+      out.tankAndFX = tank;
+      return out;
+    },
+    lodDebug: () => {
+      const rows = [];
+      for (const it of placed) {
+        if (it.kind === 'fish') continue;
+        if (it.obj.isLOD) rows.push(it.sp + ':' + it.obj.levels.map(l => (l.object.visible ? 1 : 0)).join(''));
+      }
+      for (const f of fishes) rows.push('fish:' + f.sp.id + ':' + f.lod.levels.map(l => (l.object.visible ? 1 : 0)).join(''));
+      // what the renderer would draw: every mesh whose whole visible chain is on
+      let visSum = 0, visCount = 0;
+      scene.updateMatrixWorld(true);
+      const chainOn = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+      scene.traverse(o => {
+        if (!o.isMesh || !o.geometry || !o.geometry.getIndex()) return;
+        if (!chainOn(o)) return;
+        visCount++;
+        visSum += o.geometry.getIndex().count / 3 * (o.isInstancedMesh ? o.count : 1);
+      });
+      return { rows, drawn: renderer.info.render.triangles, visSum, visCount };
+    },
+    peckDebug: () => fishes.filter(f => f.sp.id === 'copperband').map(f => ({
+      dist: +f.pos.distanceTo(peckPts[f.peckI].target).toFixed(4), peckCd: +f.peckCd.toFixed(2),
+      pecking: !!f.pecking, peckDur: +f.peckDur.toFixed(2), tgt: peckPts[f.peckI].target.toArray().map(v => +v.toFixed(3)),
+      pos: f.pos.toArray().map(v => +v.toFixed(3)),
+    })),
+    // aq-polish: per-fish pitch of the model forward axis (local +X) in degrees + peck state
+    fishDebug: () => fishes.map(f => {
+      const fwd = _v1.set(1, 0, 0).applyQuaternion(f.lod.quaternion);
+      const lat = _v2.set(0, 0, 1).applyQuaternion(f.lod.quaternion);
+      return { id: f.sp.id, pitch: +(Math.asin(clamp(fwd.y, -1, 1)) * 180 / Math.PI).toFixed(1),
+        pecking: !!f.pecking, dipping: !!f.dipping,
+        vel: f.vel.toArray().map(v => +v.toFixed(3)), pos: f.pos.toArray().map(v => +v.toFixed(3)),
+        quat: f.lod.quaternion.toArray().map(v => +v.toFixed(3)),
+        latPitch: +(Math.asin(clamp(lat.y, -1, 1)) * 180 / Math.PI).toFixed(1) };
+    }),
+    surfaces: () => surfaceMeshes.map(o => o.name + (o.visible ? '' : '(hidden)')),
+    debugRay: (cx, cy) => {
+      _ndc.set(cx / window.innerWidth * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
+      raycaster.setFromCamera(_ndc, camera);
+      const all = raycaster.intersectObject(scene, true).slice(0, 6).map(h => h.object.name + '@' + h.point.toArray().map(v => +v.toFixed(2)).join(','));
+      const sur = raycaster.intersectObjects(surfaceMeshes, false).slice(0, 3).map(h => h.object.name);
+      return { all, sur, nSur: surfaceMeshes.length };
+    },
+  },
+};
+
+async function init() {
+  // editor round: the catalog is the single data source — load it before anything else
+  await loadCatalog();
+  for (const sp of SPECIES) {
+    const g = new THREE.Group();
+    g.name = sp.id;
+    scene.add(g);
+    fishGroups[sp.id] = g;
+  }
+  const tank = await loadGLB('models/tank.glb');
+  tank.scene.traverse(o => { if (o.name === 'tank_water') o.visible = false; });
+  prepScene(tank.scene);
+  tank.scene.traverse(o => { if (o.isMesh && /glass/i.test(o.name)) o.renderOrder = 30; });
+  scene.add(tank.scene);
+  tank.scene.updateMatrixWorld(true);
+  loadedByURL['models/tank.glb'] = tank.scene;
+  // editor round: the rock and sand meshes become the seat ray-cast targets for placement/drag
+  tank.scene.traverse(o => {
+    if (!o.isMesh) return;
+    if (/rock/i.test(o.name)) rockMesh = o;
+    else if (/sand/i.test(o.name)) surfaceMeshes.push(o);
+  });
+  if (rockMesh) surfaceMeshes.unshift(rockMesh);
+  // coral source models: every catalog coral species (seated originals + colonies + editor adds)
+  for (const c of CORALS) {
+    const [g0, g1] = await Promise.all([loadGLB(c.file), loadGLB(c.lod1)]);
+    coralSrc[c.id] = { g0, g1 };
+    prepScene(g0.scene, () => 0.12);
+    prepScene(g1.scene, () => 0.12);
+  }
+  // distance mesh: the LOD1 geometries are simplified ONCE per species (SimplifyModifier /
+  // meshopt) and shared by every far copy. 28 copies at full LOD1 triangle count cost ~13 ms a
+  // frame under software GL (measured: 38.6 -> 24.8 fps at the 0.3 ladder rung); the simplified
+  // shared geometry keeps the live page above 30 fps. Near copies keep the full LOD0 mesh.
+  {
+    const sm = new SimplifyModifier();
+    for (const sp of Object.keys(COLONY_RULES)) {
+      const list = [];
+      const src = coralSrc[sp];
+      if (sp === 'zoanthid') { colonyFarGeo[sp] = null; continue; }  // mats are single static meshes
+      if (src) {
+        src.g1.scene.updateMatrixWorld(true);
+        const meshes = [];
+        src.g1.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+        for (const o of meshes) {
+          const n = o.geometry.getAttribute('position').count;
+          list.push(await sm.modify(o.geometry.clone(), Math.floor(n * 0.6)));
+        }
+      }
+      colonyFarGeo[sp] = list;
+    }
+  }
+  // editor round: the default-tank item count (the fps warning compares against it)
+  defaultItemCount = SPECIES.reduce((a, s) => a + s.count, 0) + CORALS.length
+    + Object.values(COLONY_RULES).reduce((a, r) => a + r.want, 0);
+  // editor round: bring back the saved layout, or build the default tank
+  const saved = loadSavedLayout();
+  if (saved) {
+    await applyLayout(saved);
+    resetFX();
+  } else {
+    await buildDefaultLayout();
+  }
+  buildEditorPanel();
+  wireEditorChrome();
+  // start view (tank-fix1): the glass box itself ~90% of the frame width, seen straight from
+  // the front at the height of the middle of the water (1.24 m); the cabinet reads as a thin
+  // strip at the bottom and the LED bars are the topmost objects in frame. At 16:9 a 90%-wide
+  // 1.52 m box pins the vertical span to ~0.99 m, so a literally slab-only strip and a
+  // zero-headroom top cannot both hold; the true mid-water height splits what is left evenly.
+  // aq-polish fix 3: on phones frameTank() fits the whole tank into the band above the
+  // (collapsed, tabs-only) drawer instead of cropping its ends.
+  applySize();
+  frameTank();
+  layoutDock();
+  requestAnimationFrame(loop);
+  window.__aq.ready = true;
+  document.getElementById('load').style.display = 'none';
+}
+init().catch(e => {
+  window.__aq.error = String(e && e.message || e);
+  const el = document.getElementById('err');
+  el.textContent = 'Load error: ' + window.__aq.error;
+  el.style.display = 'block';
+  document.getElementById('load').style.display = 'none';
+  console.error(e);
+});
+</script>
+</body>
+</html>
